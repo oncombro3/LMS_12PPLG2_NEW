@@ -49,21 +49,71 @@ import { ProfileView } from './components/ProfileView';
 import { api, DbServerStatus } from './services/api';
 
 export default function App() {
-  // Visitor Portal & Authentication State
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
+  // Visitor Portal & Authentication State (Persistent across sessions)
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('app_session_is_logged_in') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [showLoginModal, setShowLoginModal] = useState<boolean>(false);
   const [loginModalInitialRole, setLoginModalInitialRole] = useState<UserRole>('student');
 
-  const [currentUserRole, setCurrentUserRole] = useState<UserRole>('student');
-  const [customLoggedInUser, setCustomLoggedInUser] = useState<User | null>(null);
+  const [currentUserRole, setCurrentUserRole] = useState<UserRole>(() => {
+    try {
+      const savedRole = localStorage.getItem('app_session_user_role') as UserRole;
+      if (savedRole) return savedRole;
+    } catch {}
+    return 'student';
+  });
+  const [customLoggedInUser, setCustomLoggedInUser] = useState<User | null>(() => {
+    try {
+      const savedUser = localStorage.getItem('app_session_custom_user');
+      if (savedUser) return JSON.parse(savedUser);
+    } catch {}
+    return null;
+  });
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
 
-  // Master Data & User State (Synced with MongoDB Atlas Backend)
+  // Master Data & User State (Synced with MongoDB Atlas & local-database.json)
   const [classes, setClasses] = useState<ClassRoom[]>(INITIAL_CLASSES);
-  const [usersRoster, setUsersRoster] = useState<User[]>(INITIAL_USERS_ROSTER);
+  const [usersRoster, setUsersRoster] = useState<User[]>(() => {
+    try {
+      const cached = localStorage.getItem('cached_users_roster');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return INITIAL_USERS_ROSTER;
+  });
   const [subjects, setSubjects] = useState<SubjectItem[]>(INITIAL_SUBJECTS);
   const [majors, setMajors] = useState<MajorItem[]>(INITIAL_MAJORS);
   const [dbStatus, setDbStatus] = useState<DbServerStatus | null>(null);
+
+  // Sync session to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('app_session_is_logged_in', String(isLoggedIn));
+      localStorage.setItem('app_session_user_role', currentUserRole);
+      if (customLoggedInUser) {
+        localStorage.setItem('app_session_custom_user', JSON.stringify(customLoggedInUser));
+      } else {
+        localStorage.removeItem('app_session_custom_user');
+      }
+    } catch {}
+  }, [isLoggedIn, currentUserRole, customLoggedInUser]);
+
+  // Sync users roster to localStorage
+  useEffect(() => {
+    try {
+      if (usersRoster && usersRoster.length > 0) {
+        localStorage.setItem('cached_users_roster', JSON.stringify(usersRoster));
+      }
+    } catch {}
+  }, [usersRoster]);
 
   // Main School Activity States
   const [exams, setExams] = useState<OnlineExam[]>(INITIAL_ONLINE_EXAMS);
@@ -819,6 +869,17 @@ export default function App() {
   const registeredKurikulumCount = usersRoster.filter((u) => u.role === 'kurikulum').length;
   const registeredAdminsCount = usersRoster.filter((u) => u.role === 'admin').length;
 
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    setCustomLoggedInUser(null);
+    setCurrentUserRole('student');
+    try {
+      localStorage.removeItem('app_session_is_logged_in');
+      localStorage.removeItem('app_session_custom_user');
+      localStorage.removeItem('app_session_user_role');
+    } catch {}
+  };
+
   // Render Visitor Landing Dashboard if user is not logged in
   if (!isLoggedIn) {
     return (
@@ -877,18 +938,19 @@ export default function App() {
         announcements={announcements}
         onOpenAnnouncements={() => setShowAnnouncementsModal(true)}
         onOpenProfile={() => setActiveTab('profile')}
-        onLogout={() => {
-          setIsLoggedIn(false);
-          setCustomLoggedInUser(null);
-        }}
+        onLogout={handleLogout}
+        onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
       />
 
       {/* Main Layout Body */}
       <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 flex-1 flex flex-col md:flex-row gap-6">
-        {/* Left Sidebar Navigation */}
+        {/* Left Sidebar Navigation (Desktop stationary, Mobile sliding drawer) */}
         <Sidebar
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={(tab) => {
+            setActiveTab(tab);
+            setIsMobileSidebarOpen(false);
+          }}
           userRole={currentUser.role}
           activeExamsCount={activeExamsCount}
           pendingTasksCount={pendingTasksCount}
@@ -900,10 +962,10 @@ export default function App() {
           kepsekCount={registeredKepsekCount}
           kurikulumCount={registeredKurikulumCount}
           adminsCount={registeredAdminsCount}
-          onLogout={() => {
-            setIsLoggedIn(false);
-            setCustomLoggedInUser(null);
-          }}
+          onLogout={handleLogout}
+          isMobileOpen={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+          onToggleMobile={() => setIsMobileSidebarOpen((prev) => !prev)}
         />
 
         {/* Center Main View Area */}

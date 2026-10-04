@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
@@ -17,6 +18,7 @@ import {
   SubjectModel,
   MajorModel,
   inMemoryStore,
+  saveLocalStore,
 } from './server/db';
 import { EXECUTIVE_DATA, getRandomCartoonAvatar } from './src/data/schoolData';
 
@@ -26,6 +28,18 @@ async function startServer() {
 
   app.use(cors());
   app.use(express.json({ limit: '15mb' }));
+
+  // Auto-persist changes to local-database.json whenever a mutation API finishes in local/fallback mode
+  app.use((req, res, next) => {
+    res.on('finish', () => {
+      if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method) && req.path.startsWith('/api')) {
+        if (!getDbStatus().isMongoConnected && res.statusCode >= 200 && res.statusCode < 300) {
+          saveLocalStore();
+        }
+      }
+    });
+    next();
+  });
 
   // Initialize DB Connection
   await connectToDatabase();
@@ -205,6 +219,7 @@ async function startServer() {
         return res.status(201).json(created);
       }
       (inMemoryStore.users as any[]).unshift(newUser);
+      saveLocalStore();
       return res.status(201).json(newUser);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -234,6 +249,7 @@ async function startServer() {
       const existing = (inMemoryStore.users as any[])[index];
       const merged = { ...existing, ...updates };
       (inMemoryStore.users as any[])[index] = merged;
+      saveLocalStore();
       return res.json(merged);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -249,6 +265,7 @@ async function startServer() {
         await UserModel.deleteOne({ id });
       } else {
         inMemoryStore.users = (inMemoryStore.users as any[]).filter((u: any) => u.id !== id);
+        saveLocalStore();
       }
       return res.json({ success: true, message: 'Akun berhasil dihapus' });
     } catch (err: any) {

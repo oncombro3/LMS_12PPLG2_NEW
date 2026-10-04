@@ -328,11 +328,11 @@ export const VisitorLandingView: React.FC<VisitorLandingViewProps> = ({
               <a href="#stats" className="hover:text-indigo-600 transition">
                 Statistik
               </a>
-              <a href="#jurusan" className="hover:text-indigo-600 transition">
-                6 Program Keahlian
-              </a>
               <a href="#fitur" className="hover:text-indigo-600 transition">
                 Fitur Unggulan
+              </a>
+              <a href="#jurusan" className="hover:text-indigo-600 transition">
+                6 Program Keahlian
               </a>
               <a href="#roles" className="hover:text-indigo-600 transition">
                 Hak Akses 5-Role
@@ -458,25 +458,84 @@ export const VisitorLandingView: React.FC<VisitorLandingViewProps> = ({
         </div>
       </section>
 
-      {/* Section 2: Program Keahlian (6 Jurusan Lengkap) */}
-      <section id="jurusan" className="py-16 sm:py-20 bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+      {/* Section 2: Arsitektur & Fitur Pembelajaran (Mode Terang) */}
+      <section id="fitur" className="py-16 sm:py-20 bg-white border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          
+          <div className="text-center max-w-3xl mx-auto space-y-3">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-full text-xs font-extrabold">
+              <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              Arsitektur & Fitur Pembelajaran
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              Fitur Lengkap untuk Sekolah Digital Masa Depan
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed max-w-2xl mx-auto">
+              Didesain khusus untuk memenuhi kebutuhan teknis SMK modern dengan kehandalan tinggi, keamanan ujian komprehensif, dan antarmuka responsif.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {featurePillars.map((feat, idx) => {
+              const Icon = feat.icon;
+              return (
+                <div
+                  key={idx}
+                  className="bg-white border border-slate-200/90 rounded-3xl p-6 flex flex-col justify-between space-y-4 hover:border-indigo-400 hover:shadow-xl hover:scale-[1.01] transition-all shadow-xs group"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 group-hover:scale-110 group-hover:bg-indigo-600 group-hover:text-white transition-all shadow-xs">
+                        <Icon className="w-6 h-6" />
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${feat.badgeColor}`}>
+                        {feat.badge}
+                      </span>
+                    </div>
+
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 group-hover:text-indigo-600 transition">
+                      {feat.title}
+                    </h3>
+
+                    <p className="text-xs text-slate-600 leading-relaxed font-normal">
+                      {feat.description}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center gap-1.5 text-xs text-emerald-700 font-bold">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Teruji & Terintegrasi Penuh</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+        </div>
+      </section>
+
+      {/* Section 3: 6 Program Keahlian Unggulan (Mode Gelap) */}
+      <section id="jurusan" className="py-16 sm:py-20 bg-slate-900 text-white relative overflow-hidden border-b border-slate-800">
+        {/* Glow accent */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-xs font-extrabold mb-2">
-                <Award className="w-3.5 h-3.5" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-500/20 text-indigo-300 border border-indigo-400/20 rounded-full text-xs font-extrabold mb-2">
+                <Award className="w-3.5 h-3.5 text-indigo-400" />
                 {activeMajorsList.length} Program Keahlian Unggulan
               </div>
-              <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
                 Eksplorasi Jurusan & Kompetensi Siswa
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
+              <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl leading-relaxed">
                 Setiap program keahlian dirancang selaras dengan standar kompetensi industri dan dilengkapi kurikulum mutakhir.
               </p>
             </div>
 
-            {/* Search & Filter Controls */}
+            {/* Search & Filter Controls (Dark Theme) */}
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-slate-400" />
@@ -485,18 +544,18 @@ export const VisitorLandingView: React.FC<VisitorLandingViewProps> = ({
                   placeholder="Cari jurusan atau keahlian..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-indigo-500 w-48 sm:w-60"
+                  className="pl-8 pr-3 py-2 bg-slate-800 border border-slate-700 text-white placeholder-slate-400 rounded-xl text-xs focus:bg-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 w-48 sm:w-60 outline-none"
                 />
               </div>
 
               <select
                 value={selectedMajorFilter}
                 onChange={(e) => setSelectedMajorFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500"
+                className="px-3 py-2 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer"
               >
-                <option value="ALL">Semua Jurusan ({activeMajorsList.length})</option>
+                <option value="ALL" className="bg-slate-800 text-white">Semua Jurusan ({activeMajorsList.length})</option>
                 {activeMajorsList.map((m) => (
-                  <option key={m.code} value={m.code}>
+                  <option key={m.code} value={m.code} className="bg-slate-800 text-white">
                     {m.code} - {m.name}
                   </option>
                 ))}
@@ -504,7 +563,7 @@ export const VisitorLandingView: React.FC<VisitorLandingViewProps> = ({
             </div>
           </div>
 
-          {/* Grid of Majors */}
+          {/* Grid of Majors in Dark Mode */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredMajors.map((major) => {
               // Calculate classes and students for this major
@@ -528,15 +587,6 @@ export const VisitorLandingView: React.FC<VisitorLandingViewProps> = ({
               });
               const majorTotalStudents = studentsInMajor.length;
 
-              const colorKey = major.color || 'indigo';
-              const fallbackTheme = {
-                bg: `bg-${colorKey}-50/70`,
-                border: `border-${colorKey}-200`,
-                text: `text-${colorKey}-900`,
-                badge: `bg-${colorKey}-100 text-${colorKey}-800 border-${colorKey}-200`,
-                accent: `from-${colorKey}-600 to-${colorKey}-800`,
-              };
-
               const meta = majorDetailsMap[major.code] || {
                 icon: Award,
                 description:
@@ -551,41 +601,44 @@ export const VisitorLandingView: React.FC<VisitorLandingViewProps> = ({
                     ? major.careerProspects
                     : ['Spesialis Industri', 'Wirausaha Mandiri', 'Tenaga Profesional'],
                 tools: [],
-                colorTheme: fallbackTheme,
+                colorTheme: {
+                  accent: 'from-indigo-600 to-indigo-800',
+                  badge: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30',
+                },
               };
               const Icon = meta.icon;
 
               return (
                 <div
                   key={major.code}
-                  className={`rounded-3xl border ${meta.colorTheme.border} ${meta.colorTheme.bg} p-6 flex flex-col justify-between space-y-6 shadow-xs hover:shadow-xl hover:scale-[1.01] transition-all group`}
+                  className="rounded-3xl border border-slate-700/80 bg-slate-800/80 p-6 flex flex-col justify-between space-y-6 shadow-xl hover:shadow-2xl hover:border-indigo-500 hover:bg-slate-800 transition-all hover:scale-[1.01] group backdrop-blur-xs"
                 >
                   <div className="space-y-4">
                     {/* Header */}
                     <div className="flex items-start justify-between gap-3">
-                      <div className={`w-12 h-12 rounded-2xl bg-gradient-to-tr ${meta.colorTheme.accent} text-white flex items-center justify-center shadow-md shadow-indigo-100 group-hover:rotate-6 transition-transform`}>
+                      <div className={`w-12 h-12 rounded-2xl bg-gradient-to-tr ${meta.colorTheme.accent} text-white flex items-center justify-center shadow-lg group-hover:rotate-6 transition-transform`}>
                         <Icon className="w-6 h-6" />
                       </div>
                       <div className="text-right">
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-black border ${meta.colorTheme.badge}`}>
+                        <span className="px-2.5 py-1 rounded-full text-xs font-black border bg-indigo-500/20 text-indigo-300 border-indigo-400/30">
                           {major.code}
                         </span>
-                        <div className="text-[10px] text-slate-500 font-bold mt-1">
+                        <div className="text-[10px] text-slate-400 font-bold mt-1">
                           {majorClasses.length} Rombel Terdaftar
                         </div>
                       </div>
                     </div>
 
                     <div>
-                      <h3 className="text-lg font-black text-slate-900 group-hover:text-indigo-600 transition">
+                      <h3 className="text-lg font-black text-white group-hover:text-indigo-400 transition">
                         {major.name}
                       </h3>
-                      <p className="text-xs text-slate-600 font-semibold mt-0.5">
+                      <p className="text-xs text-indigo-300 font-semibold mt-0.5">
                         {major.category}
                       </p>
                     </div>
 
-                    <p className="text-xs text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-300 leading-relaxed font-normal">
                       {meta.description}
                     </p>
 
@@ -598,7 +651,7 @@ export const VisitorLandingView: React.FC<VisitorLandingViewProps> = ({
                         {meta.skills.slice(0, 3).map((sk, idx) => (
                           <span
                             key={idx}
-                            className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-white text-slate-700 border border-slate-200/80 shadow-2xs"
+                            className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-900/90 text-slate-200 border border-slate-700 shadow-2xs"
                           >
                             ✓ {sk}
                           </span>
@@ -611,83 +664,24 @@ export const VisitorLandingView: React.FC<VisitorLandingViewProps> = ({
                       <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                         Prospek Karir Lulusan:
                       </div>
-                      <p className="text-xs text-slate-700 font-medium">
+                      <p className="text-xs text-slate-300 font-medium">
                         {meta.careerProspects.slice(0, 3).join(' • ')}
                       </p>
                     </div>
                   </div>
 
                   {/* Footer Card: Classes available & Login trigger */}
-                  <div className="pt-4 border-t border-slate-200/60 flex items-center justify-between text-xs">
-                    <div className="text-[11px] text-slate-500">
-                      <strong>{majorTotalStudents}</strong> Siswa Aktif
+                  <div className="pt-4 border-t border-slate-700/80 flex items-center justify-between text-xs">
+                    <div className="text-[11px] text-slate-400">
+                      <strong className="text-white">{majorTotalStudents}</strong> Siswa Aktif
                     </div>
                     <button
                       onClick={() => onOpenLogin('student')}
-                      className="px-3.5 py-1.5 bg-white hover:bg-slate-900 hover:text-white text-slate-800 rounded-xl text-xs font-extrabold transition border border-slate-200/80 flex items-center gap-1 shadow-2xs"
+                      className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-extrabold transition border border-indigo-400/40 flex items-center gap-1 shadow-md shadow-indigo-600/30 cursor-pointer active:scale-95"
                     >
                       <span>Masuk Kelas</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-        </div>
-      </section>
-
-      {/* Section 3: Fitur-Fitur Unggulan Platform */}
-      <section id="fitur" className="py-16 sm:py-20 bg-slate-900 text-white relative overflow-hidden">
-        {/* Glow accent */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
-          <div className="text-center max-w-3xl mx-auto space-y-3">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-500/20 text-indigo-300 border border-indigo-400/20 rounded-full text-xs font-extrabold">
-              <Zap className="w-3.5 h-3.5 text-amber-400" />
-              Arsitektur & Fitur Pembelajaran
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
-              Fitur Lengkap untuk Sekolah Digital Masa Depan
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-              Didesain khusus untuk memenuhi kebutuhan teknis SMK modern dengan kehandalan tinggi, keamanan ujian komprehensif, dan antarmuka responsif.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {featurePillars.map((feat, idx) => {
-              const Icon = feat.icon;
-              return (
-                <div
-                  key={idx}
-                  className="bg-slate-800/80 border border-slate-700/80 rounded-3xl p-6 flex flex-col justify-between space-y-4 hover:border-indigo-500 transition-all hover:bg-slate-800 shadow-xl"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center border border-indigo-400/20">
-                        <Icon className="w-6 h-6" />
-                      </div>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${feat.badgeColor}`}>
-                        {feat.badge}
-                      </span>
-                    </div>
-
-                    <h3 className="text-base sm:text-lg font-black text-white">
-                      {feat.title}
-                    </h3>
-
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      {feat.description}
-                    </p>
-                  </div>
-
-                  <div className="pt-2 border-t border-slate-700/60 flex items-center gap-1.5 text-xs text-indigo-300 font-bold">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Teruji & Terintegrasi Penuh</span>
                   </div>
                 </div>
               );
@@ -845,8 +839,8 @@ export const VisitorLandingView: React.FC<VisitorLandingViewProps> = ({
               <div className="text-white font-bold text-xs uppercase tracking-wider">Navigasi Utama</div>
               <ul className="space-y-1.5 text-slate-400">
                 <li><a href="#stats" className="hover:text-white transition">Statistik Sekolah</a></li>
-                <li><a href="#jurusan" className="hover:text-white transition">6 Program Keahlian</a></li>
                 <li><a href="#fitur" className="hover:text-white transition">Fitur Unggulan CBT</a></li>
+                <li><a href="#jurusan" className="hover:text-white transition">6 Program Keahlian</a></li>
                 <li><a href="#roles" className="hover:text-white transition">Hak Akses 5-Role</a></li>
               </ul>
             </div>

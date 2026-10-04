@@ -5,7 +5,8 @@ import {
   Clock,
   Database,
   Layers,
-  LogOut
+  LogOut,
+  Menu,
 } from 'lucide-react';
 import { User, Announcement } from '../types';
 import { api, DbServerStatus } from '../services/api';
@@ -17,6 +18,7 @@ interface NavbarProps {
   onOpenAnnouncements: () => void;
   onOpenProfile?: () => void;
   onLogout?: () => void;
+  onToggleMobileSidebar?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -25,6 +27,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAnnouncements,
   onOpenProfile,
   onLogout,
+  onToggleMobileSidebar,
 }) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [currentTime, setCurrentTime] = useState('');
@@ -56,9 +59,21 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
-          {/* Logo & School Branding */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-700 to-indigo-800 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+          {/* Logo & School Branding with Mobile 3-Line Hamburger Button */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            {onToggleMobileSidebar && (
+              <button
+                type="button"
+                onClick={onToggleMobileSidebar}
+                className="p-2 -ml-1 text-slate-700 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition md:hidden cursor-pointer flex items-center justify-center active:scale-95 border border-slate-200/80 bg-slate-50"
+                aria-label="Buka Navigasi Menu"
+                title="Buka Menu Navigasi (Sidebar)"
+              >
+                <Menu className="w-5 h-5 text-indigo-600" />
+              </button>
+            )}
+
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-700 to-indigo-800 flex items-center justify-center text-white shadow-md shadow-indigo-200 shrink-0">
               <GraduationCap className="w-6 h-6" />
             </div>
             <div>

@@ -1,4 +1,6 @@
 import mongoose, { Schema } from 'mongoose';
+import fs from 'fs';
+import path from 'path';
 import {
   INITIAL_CLASSES,
   INITIAL_USERS_ROSTER,
@@ -350,28 +352,76 @@ export const AnnouncementModel = mongoose.models.Announcement || mongoose.model(
 export const SubjectModel = mongoose.models.Subject || mongoose.model('Subject', SubjectSchema);
 export const MajorModel = mongoose.models.Major || mongoose.model('Major', MajorSchema);
 
-// In-Memory Storage Fallback (used when MongoDB URI is offline or initializing)
-export const inMemoryStore = {
-  classes: JSON.parse(JSON.stringify(INITIAL_CLASSES)),
-  users: JSON.parse(JSON.stringify(INITIAL_USERS_ROSTER)),
-  exams: JSON.parse(JSON.stringify(INITIAL_ONLINE_EXAMS)),
-  assessments: JSON.parse(JSON.stringify(INITIAL_ASSESSMENTS)),
-  tasks: JSON.parse(JSON.stringify(INITIAL_DAILY_TASKS)),
-  materials: JSON.parse(JSON.stringify(INITIAL_LEARNING_MATERIALS)),
-  quizzes: JSON.parse(JSON.stringify(INITIAL_INTERACTIVE_QUIZZES)),
-  attendance: JSON.parse(JSON.stringify(INITIAL_ATTENDANCE)),
-  announcements: JSON.parse(JSON.stringify(INITIAL_ANNOUNCEMENTS)),
-  subjects: JSON.parse(JSON.stringify(INITIAL_SUBJECTS)),
-  majors: JSON.parse(JSON.stringify(INITIAL_MAJORS)),
-};
+const LOCAL_DB_FILE = path.resolve(process.cwd(), 'local-database.json');
+
+function loadInitialStore() {
+  const defaultData = {
+    classes: JSON.parse(JSON.stringify(INITIAL_CLASSES)),
+    users: JSON.parse(JSON.stringify(INITIAL_USERS_ROSTER)),
+    exams: JSON.parse(JSON.stringify(INITIAL_ONLINE_EXAMS)),
+    assessments: JSON.parse(JSON.stringify(INITIAL_ASSESSMENTS)),
+    tasks: JSON.parse(JSON.stringify(INITIAL_DAILY_TASKS)),
+    materials: JSON.parse(JSON.stringify(INITIAL_LEARNING_MATERIALS)),
+    quizzes: JSON.parse(JSON.stringify(INITIAL_INTERACTIVE_QUIZZES)),
+    attendance: JSON.parse(JSON.stringify(INITIAL_ATTENDANCE)),
+    announcements: JSON.parse(JSON.stringify(INITIAL_ANNOUNCEMENTS)),
+    subjects: JSON.parse(JSON.stringify(INITIAL_SUBJECTS)),
+    majors: JSON.parse(JSON.stringify(INITIAL_MAJORS)),
+  };
+
+  try {
+    if (fs.existsSync(LOCAL_DB_FILE)) {
+      const content = fs.readFileSync(LOCAL_DB_FILE, 'utf-8');
+      if (content && content.trim()) {
+        const parsed = JSON.parse(content);
+        console.log(`📂 [Local Database] Loaded persistent data from ${LOCAL_DB_FILE}`);
+        return {
+          ...defaultData,
+          ...parsed,
+          users: Array.isArray(parsed.users) ? parsed.users : defaultData.users,
+          classes: Array.isArray(parsed.classes) ? parsed.classes : defaultData.classes,
+          exams: Array.isArray(parsed.exams) ? parsed.exams : defaultData.exams,
+          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : defaultData.tasks,
+          assessments: Array.isArray(parsed.assessments) ? parsed.assessments : defaultData.assessments,
+          materials: Array.isArray(parsed.materials) ? parsed.materials : defaultData.materials,
+          quizzes: Array.isArray(parsed.quizzes) ? parsed.quizzes : defaultData.quizzes,
+          announcements: Array.isArray(parsed.announcements) ? parsed.announcements : defaultData.announcements,
+          subjects: Array.isArray(parsed.subjects) ? parsed.subjects : defaultData.subjects,
+          majors: Array.isArray(parsed.majors) ? parsed.majors : defaultData.majors,
+        };
+      }
+    }
+  } catch (err: any) {
+    console.warn('⚠️ [Local Database] Could not read local-database.json, fallback to defaults:', err.message);
+  }
+
+  // Create initial file so it exists immediately
+  try {
+    fs.writeFileSync(LOCAL_DB_FILE, JSON.stringify(defaultData, null, 2), 'utf-8');
+  } catch {}
+
+  return defaultData;
+}
+
+// Persistent Storage Fallback (stores directly in local-database.json on disk)
+export const inMemoryStore = loadInitialStore();
+
+export function saveLocalStore() {
+  try {
+    fs.writeFileSync(LOCAL_DB_FILE, JSON.stringify(inMemoryStore, null, 2), 'utf-8');
+  } catch (err: any) {
+    console.error('⚠️ [Local Database] Error saving local-database.json:', err.message);
+  }
+}
 
 let isMongoConnected = false;
 
 export function getDbStatus() {
   return {
     isMongoConnected,
-    mode: isMongoConnected ? 'mongodb' : 'in-memory-fallback',
+    mode: isMongoConnected ? 'mongodb' : 'local-json-database',
     hasEnvUri: Boolean(process.env.MONGODB_URI),
+    localFile: 'local-database.json',
   };
 }
 
