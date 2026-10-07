@@ -107,6 +107,7 @@ export interface ExamQuestion {
   number: number;
   type: 'multiple_choice' | 'essay';
   question: string;
+  imageUrl?: string;
   codeSnippet?: string;
   options?: string[];
   correctIndex?: number;
@@ -199,6 +200,7 @@ export interface DailyTask {
   assignedDate: string;
   dueDate: string;
   instructions: string;
+  imageUrl?: string;
   maxScore: number;
   isScoreAnnounced?: boolean; // Apakah nilai sudah diumumkan oleh guru
   attachments?: { name: string; url: string; size: string }[];
@@ -253,6 +255,7 @@ export interface QuizQuestion {
   id: string;
   type?: 'multiple_choice' | 'essay';
   question: string;
+  imageUrl?: string;
   options?: string[];
   correctIndex?: number;
   essayAnswerKey?: string;

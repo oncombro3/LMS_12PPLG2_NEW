@@ -26,6 +26,7 @@ import {
   getDefaultDateTimeInput,
   formatDateTimeInputToIndo,
 } from '../utils/deadline';
+import { ImageAttachmentUploader } from './ImageAttachmentUploader';
 
 interface QuizCBTViewProps {
   quizzes: Quiz[];
@@ -90,6 +91,7 @@ export const QuizCBTView: React.FC<QuizCBTViewProps> = ({
 
   const [qTypeToAdd, setQTypeToAdd] = useState<'multiple_choice' | 'essay'>('multiple_choice');
   const [qText, setQText] = useState('');
+  const [qImageUrl, setQImageUrl] = useState('');
   const [qOptA, setQOptA] = useState('');
   const [qOptB, setQOptB] = useState('');
   const [qOptC, setQOptC] = useState('');
@@ -185,6 +187,7 @@ export const QuizCBTView: React.FC<QuizCBTViewProps> = ({
     const newQ: QuizQuestion = {
       id: `q-${Date.now()}`,
       question: qText,
+      imageUrl: qImageUrl || undefined,
       type: qTypeToAdd,
       explanation: qExplanation || 'Pembahasan materi terkait.',
       scoreWeight: 25,
@@ -199,6 +202,7 @@ export const QuizCBTView: React.FC<QuizCBTViewProps> = ({
 
     setBuilderQuestions((prev) => [...prev, newQ]);
     setQText('');
+    setQImageUrl('');
     setQOptA('');
     setQOptB('');
     setQOptC('');
@@ -350,6 +354,15 @@ export const QuizCBTView: React.FC<QuizCBTViewProps> = ({
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed">
                   {currentQ.question}
                 </h3>
+                {currentQ.imageUrl && (
+                  <div className="pt-3 pb-1">
+                    <img
+                      src={currentQ.imageUrl}
+                      alt={`Lampiran Soal #${currentQuestionIdx + 1}`}
+                      className="max-h-72 sm:max-h-80 w-auto rounded-2xl border border-slate-200 object-contain shadow-xs bg-white"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Multiple Choice Options */}
@@ -675,6 +688,16 @@ export const QuizCBTView: React.FC<QuizCBTViewProps> = ({
 
                   <p className="text-slate-800 font-medium leading-relaxed">{q.question}</p>
 
+                  {q.imageUrl && (
+                    <div className="pt-2 pb-1">
+                      <img
+                        src={q.imageUrl}
+                        alt={`Lampiran Soal #${idx + 1}`}
+                        className="max-h-60 w-auto rounded-xl border border-slate-200 object-contain shadow-xs bg-white"
+                      />
+                    </div>
+                  )}
+
                   {q.type !== 'essay' && q.options && (
                     <div className="space-y-1.5 pl-2 pt-1">
                       {q.options.map((opt, oIdx) => (
@@ -856,6 +879,12 @@ export const QuizCBTView: React.FC<QuizCBTViewProps> = ({
                           </span>
                         </div>
                         <p className="text-slate-700 line-clamp-2">{q.question}</p>
+                        {q.imageUrl && (
+                          <div className="flex items-center gap-1.5 text-[10px] text-indigo-600 font-bold pt-0.5">
+                            <span className="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span>
+                            Ada Lampiran Gambar
+                          </div>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -911,6 +940,14 @@ export const QuizCBTView: React.FC<QuizCBTViewProps> = ({
                     className="w-full p-2.5 bg-white border border-slate-200 rounded-xl"
                   />
                 </div>
+
+                {/* Upload Gambar Soal Kuis */}
+                <ImageAttachmentUploader
+                  imageUrl={qImageUrl}
+                  onChange={setQImageUrl}
+                  label="Gambar / Diagram Pendukung Kuis (Opsional)"
+                  helperText="Format JPG, PNG, WebP. Sisipkan diagram soal, potongan kode, atau ilustrasi."
+                />
 
                 {qTypeToAdd === 'multiple_choice' ? (
                   <div className="space-y-2">

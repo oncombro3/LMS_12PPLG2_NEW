@@ -49,6 +49,7 @@ import {
   getDefaultDateTimeInput,
   formatDateTimeInputToIndo,
 } from '../utils/deadline';
+import { ImageAttachmentUploader } from './ImageAttachmentUploader';
 
 interface OnlineExamViewProps {
   exams: OnlineExam[];
@@ -174,6 +175,7 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
   // Form states for adding a question to the builder
   const [qTypeToAdd, setQTypeToAdd] = useState<'multiple_choice' | 'essay'>('multiple_choice');
   const [qTextToAdd, setQTextToAdd] = useState('');
+  const [qImageUrlToAdd, setQImageUrlToAdd] = useState('');
   const [qOptA, setQOptA] = useState('');
   const [qOptB, setQOptB] = useState('');
   const [qOptC, setQOptC] = useState('');
@@ -973,6 +975,7 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
       number: newQuestions.length + 1,
       type: qTypeToAdd,
       question: qTextToAdd,
+      imageUrl: qImageUrlToAdd || undefined,
       scoreWeight: Number(qScoreWeight) || 25,
       explanation: qExplanation || 'Pembahasan materi terkait.',
     };
@@ -987,6 +990,7 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
     setNewQuestions((prev) => [...prev, newQ]);
     // Reset builder form inputs
     setQTextToAdd('');
+    setQImageUrlToAdd('');
     setQOptA('');
     setQOptB('');
     setQOptC('');
@@ -1146,6 +1150,17 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
               <p className="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed">
                 {currentQ.question}
               </p>
+
+              {/* Lampiran Gambar Soal jika ada */}
+              {currentQ.imageUrl && (
+                <div className="pt-1 pb-2">
+                  <img
+                    src={currentQ.imageUrl}
+                    alt={`Lampiran Soal Nomor ${currentQIndex + 1}`}
+                    className="max-h-72 sm:max-h-80 w-auto rounded-2xl border border-slate-200 object-contain shadow-xs bg-white"
+                  />
+                </div>
+              )}
 
               {/* Multiple Choice Options */}
               {currentQ.type !== 'essay' && currentQ.options && (
@@ -1725,6 +1740,16 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
                   </div>
 
                   <p className="text-slate-800 font-medium leading-relaxed">{q.question}</p>
+
+                  {q.imageUrl && (
+                    <div className="pt-2 pb-1">
+                      <img
+                        src={q.imageUrl}
+                        alt={`Lampiran Soal #${idx + 1}`}
+                        className="max-h-60 w-auto rounded-xl border border-slate-200 object-contain shadow-xs bg-white"
+                      />
+                    </div>
+                  )}
 
                   {q.type !== 'essay' && q.options && (
                     <div className="space-y-1.5 pl-2 pt-1">
@@ -2377,6 +2402,16 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
                           {q.question}
                         </p>
 
+                        {q.imageUrl && (
+                          <div className="pt-1.5 pb-1">
+                            <img
+                              src={q.imageUrl}
+                              alt="Lampiran Soal"
+                              className="max-h-56 w-auto rounded-xl border border-slate-200 object-contain shadow-xs bg-white"
+                            />
+                          </div>
+                        )}
+
                         {/* Code snippet if any */}
                         {q.codeSnippet && (
                           <pre className="p-3 bg-slate-900 text-emerald-400 rounded-xl text-xs font-mono overflow-x-auto">
@@ -2970,6 +3005,12 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
                           <span className="text-slate-500 font-bold">({q.scoreWeight} Poin)</span>
                         </div>
                         <p className="text-slate-700 line-clamp-2">{q.question}</p>
+                        {q.imageUrl && (
+                          <div className="flex items-center gap-1.5 text-[10px] text-indigo-600 font-bold pt-0.5">
+                            <span className="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span>
+                            Ada Lampiran Gambar
+                          </div>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -3027,6 +3068,14 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
                     className="w-full p-2.5 bg-white border border-slate-200 rounded-xl"
                   />
                 </div>
+
+                {/* Upload Gambar Soal */}
+                <ImageAttachmentUploader
+                  imageUrl={qImageUrlToAdd}
+                  onChange={setQImageUrlToAdd}
+                  label="Gambar / Diagram Pendukung Soal (Opsional)"
+                  helperText="Format JPG, PNG, WebP. Sisipkan diagram soal, potongan kode, atau ilustrasi."
+                />
 
                 {qTypeToAdd === 'multiple_choice' ? (
                   <div className="space-y-2">

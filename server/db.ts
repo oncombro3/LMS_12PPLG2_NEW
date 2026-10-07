@@ -74,6 +74,7 @@ const ExamQuestionSchema = new Schema(
     type: { type: String, default: 'multiple_choice' },
     question: { type: String, required: true },
     codeSnippet: String,
+    imageUrl: String,
     options: [String],
     correctIndex: Number,
     essayAnswerKey: String,
@@ -183,6 +184,7 @@ const TaskSchema = new Schema(
     assignedDate: String,
     dueDate: String,
     instructions: String,
+    imageUrl: String,
     maxScore: { type: Number, default: 100 },
     isScoreAnnounced: { type: Boolean, default: false },
     attachments: [
@@ -262,6 +264,7 @@ const QuizSchema = new Schema(
       {
         id: String,
         question: String,
+        imageUrl: String,
         options: [String],
         correctIndex: Number,
         explanation: String,

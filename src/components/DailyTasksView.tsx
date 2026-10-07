@@ -28,6 +28,7 @@ import {
   getDefaultDateTimeInput,
   formatDateTimeInputToIndo,
 } from '../utils/deadline';
+import { ImageAttachmentUploader } from './ImageAttachmentUploader';
 
 interface DailyTasksViewProps {
   tasks: DailyTask[];
@@ -117,6 +118,7 @@ export const DailyTasksView: React.FC<DailyTasksViewProps> = ({
   const [newTargetClass, setNewTargetClass] = useState('12 PPLG 2');
   const [newDueDateTime, setNewDueDateTime] = useState(() => getDefaultDateTimeInput(1, 9, 0)); // Besok jam 09:00
   const [newInstructions, setNewInstructions] = useState('');
+  const [newTaskImageUrl, setNewTaskImageUrl] = useState('');
   const [newMaxScore, setNewMaxScore] = useState(100);
 
   const selectedDeadline = getDeadlineStatus(selectedTask?.dueDate);
@@ -193,12 +195,14 @@ export const DailyTasksView: React.FC<DailyTasksViewProps> = ({
       targetClass: newTargetClass,
       dueDate: formattedDeadline,
       instructions: newInstructions,
+      imageUrl: newTaskImageUrl || undefined,
       maxScore: Number(newMaxScore) || 100,
       submissions: [],
     });
     setShowCreateModal(false);
     setNewTitle('');
     setNewInstructions('');
+    setNewTaskImageUrl('');
   };
 
   const handleDelete = async (taskId: string) => {
@@ -513,6 +517,15 @@ export const DailyTasksView: React.FC<DailyTasksViewProps> = ({
                   Petunjuk & Deskripsi Tugas:
                 </div>
                 <p className="leading-relaxed whitespace-pre-line">{selectedTask.instructions}</p>
+                {selectedTask.imageUrl && (
+                  <div className="pt-2">
+                    <img
+                      src={selectedTask.imageUrl}
+                      alt="Lampiran Tugas"
+                      className="max-h-80 w-auto rounded-xl border border-slate-200 object-contain shadow-xs bg-white"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* FOR TEACHER: MONITOR & GRADE SUBMISSIONS */}
@@ -1030,6 +1043,14 @@ export const DailyTasksView: React.FC<DailyTasksViewProps> = ({
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
                 />
               </div>
+
+              {/* Lampiran Gambar Tugas */}
+              <ImageAttachmentUploader
+                imageUrl={newTaskImageUrl}
+                onChange={setNewTaskImageUrl}
+                label="Lampiran Gambar / Referensi Tugas (Opsional)"
+                helperText="Format JPG, PNG, WebP. Sisipkan screenshot UI referensi, skema database, atau diagram alur."
+              />
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button

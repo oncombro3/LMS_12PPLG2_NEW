@@ -854,6 +854,7 @@ async function startServer() {
         assignedDate: 'Hari ini',
         dueDate: data.dueDate || 'Besok, 23:59 WIB',
         instructions: data.instructions || '',
+        imageUrl: data.imageUrl || undefined,
         maxScore: Number(data.maxScore) || 100,
         attachments: data.attachments || [],
         submissions: [],
