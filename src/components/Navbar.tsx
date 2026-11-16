@@ -7,6 +7,7 @@ import {
   Layers,
   LogOut,
   Menu,
+  Lock,
 } from 'lucide-react';
 import { User, Announcement } from '../types';
 import { api, DbServerStatus } from '../services/api';
@@ -17,8 +18,10 @@ interface NavbarProps {
   announcements: Announcement[];
   onOpenAnnouncements: () => void;
   onOpenProfile?: () => void;
+  onGoHome?: () => void;
   onLogout?: () => void;
   onToggleMobileSidebar?: () => void;
+  isExamLocked?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -26,8 +29,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   announcements,
   onOpenAnnouncements,
   onOpenProfile,
+  onGoHome,
   onLogout,
   onToggleMobileSidebar,
+  isExamLocked = false,
 }) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [currentTime, setCurrentTime] = useState('');
@@ -55,6 +60,12 @@ export const Navbar: React.FC<NavbarProps> = ({
     });
   }, []);
 
+  useEffect(() => {
+    if (isExamLocked) {
+      setShowNotifications(false);
+    }
+  }, [isExamLocked]);
+
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -73,19 +84,26 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-700 to-indigo-800 flex items-center justify-center text-white shadow-md shadow-indigo-200 shrink-0">
-              <GraduationCap className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-slate-900 text-base sm:text-lg tracking-tight">
-                  {import.meta.env.VITE_APP_TITLE || 'CITRA NEGARA LMS'}
-                </span>
+            <button
+              type="button"
+              onClick={onGoHome}
+              title={isExamLocked ? 'Mode Ujian Aktif — Selesaikan ulangan terlebih dahulu' : 'Kembali ke Beranda (Home)'}
+              className="flex items-center gap-2 sm:gap-3 text-left group cursor-pointer focus:outline-hidden"
+            >
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-700 to-indigo-800 flex items-center justify-center text-white shadow-md shadow-indigo-200 shrink-0 group-hover:scale-105 transition">
+                <GraduationCap className="w-6 h-6" />
               </div>
-              <p className="text-[11px] text-slate-500 hidden sm:block">
-                Sistem Ujian Online & E-Learning Terpadu
-              </p>
-            </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-extrabold text-slate-900 text-base sm:text-lg tracking-tight group-hover:text-indigo-700 transition">
+                    {import.meta.env.VITE_APP_TITLE || 'CITRA NEGARA LMS'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 hidden sm:block">
+                  Sistem Ujian Online & E-Learning Terpadu
+                </p>
+              </div>
+            </button>
           </div>
 
           {/* Center Info: Live Clock & System Status */}
@@ -95,10 +113,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>{currentTime || '07:00:00 WIB'}</span>
             </div>
 
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-50 text-emerald-800 border-emerald-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Sistem Online</span>
-            </div>
+            {isExamLocked ? (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border bg-rose-50 text-rose-700 border-rose-300">
+                <Lock className="w-3.5 h-3.5 text-rose-600" />
+                <span>Ujian Berlangsung (Terkunci)</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-50 text-emerald-800 border-emerald-300">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Sistem Online</span>
+              </div>
+            )}
           </div>
 
           {/* Right Actions: Notifications, Role Switcher, Profile */}
@@ -107,8 +132,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="relative">
               <button
                 id="btn-notifications"
-                onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
+                onClick={() => {
+                  if (isExamLocked) {
+                    onOpenAnnouncements();
+                    return;
+                  }
+                  setShowNotifications(!showNotifications);
+                }}
+                className="relative p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition cursor-pointer"
                 title="Pengumuman Sekolah"
               >
                 <Bell className="w-5 h-5" />

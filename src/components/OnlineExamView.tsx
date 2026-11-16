@@ -33,8 +33,8 @@ import {
   Printer,
   MapPin
 } from 'lucide-react';
-import { User, OnlineExam, ExamQuestion, UserRole, ExamResult, Subject, ClassRoom } from '../types';
-import { INITIAL_USERS_ROSTER } from '../data/schoolData';
+import { User, OnlineExam, ExamQuestion, UserRole, ExamResult, Subject, ClassRoom, MajorItem } from '../types';
+import { INITIAL_USERS_ROSTER, INITIAL_MAJORS } from '../data/schoolData';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -45,10 +45,20 @@ import {
   setManualPrintLocation
 } from '../utils/locationHelper';
 import {
+  resolveProgramKeahlian,
+  formatKopKompetensiLine
+} from '../utils/majorHelper';
+import {
   getDeadlineStatus,
   getDefaultDateTimeInput,
   formatDateTimeInputToIndo,
 } from '../utils/deadline';
+import {
+  getActiveExamSession,
+  saveActiveExamSession,
+  clearActiveExamSession,
+  getRemainingExamSeconds,
+} from '../utils/examSessionHelper';
 import { ImageAttachmentUploader } from './ImageAttachmentUploader';
 
 interface OnlineExamViewProps {
@@ -56,6 +66,7 @@ interface OnlineExamViewProps {
   userRole: UserRole;
   subjects?: Subject[];
   classes?: ClassRoom[];
+  majors?: MajorItem[];
   currentUser?: User;
   currentStudentId: string;
   currentStudentName: string;
@@ -69,6 +80,7 @@ interface OnlineExamViewProps {
     violationsCount: number,
     flagged: string[]
   ) => Promise<any>;
+  onExamLockChange?: (locked: boolean, examTitle?: string) => void;
 }
 
 export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
@@ -76,6 +88,7 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
   userRole,
   subjects = [],
   classes = [],
+  majors = INITIAL_MAJORS,
   currentUser,
   currentStudentId,
   currentStudentName,
@@ -84,6 +97,7 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
   onDeleteExam,
   onUpdateExam,
   onSubmitExam,
+  onExamLockChange,
 }) => {
   // Navigation & Active Test States
   const [selectedExam, setSelectedExam] = useState<OnlineExam | null>(null);
@@ -115,6 +129,34 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
   const [showViolationWarning, setShowViolationWarning] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [testResult, setTestResult] = useState<ExamResult | null>(null);
+  const [wasAutoSubmittedByTimeout, setWasAutoSubmittedByTimeout] = useState(false);
+  const [resumedNotice, setResumedNotice] = useState<string | null>(null);
+
+  // Refs untuk mencegah stale closure saat timer habis / submit otomatis
+  const answersRef = React.useRef(answers);
+  const flaggedRef = React.useRef(flaggedQuestions);
+  const violationsRef = React.useRef(violationsCount);
+  const selectedExamRef = React.useRef(selectedExam);
+  const isSubmittingRef = React.useRef(false);
+  const activeEndTimeRef = React.useRef<number>(0);
+  const startedAtIsoRef = React.useRef<string>('');
+  const startedAtMsRef = React.useRef<number>(0);
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    flaggedRef.current = flaggedQuestions;
+  }, [flaggedQuestions]);
+
+  useEffect(() => {
+    violationsRef.current = violationsCount;
+  }, [violationsCount]);
+
+  useEffect(() => {
+    selectedExamRef.current = selectedExam;
+  }, [selectedExam]);
 
   // Teacher Modals: Question Bank Viewer & Student Results Monitor
   const [viewingQuestionsExam, setViewingQuestionsExam] = useState<OnlineExam | null>(null);
@@ -185,6 +227,90 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
   const [qScoreWeight, setQScoreWeight] = useState(25);
   const [qExplanation, setQExplanation] = useState('');
 
+  // Beritahu App status penguncian ujian & pasang proteksi tutup tab browser (beforeunload)
+  useEffect(() => {
+    const isLocked = inTestRoom && userRole === 'student' && Boolean(selectedExam);
+    onExamLockChange?.(isLocked, selectedExam?.title);
+
+    if (!isLocked) return;
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = 'Ulangan sedang berlangsung. Harap selesaikan dan kumpulkan terlebih dahulu!';
+      return e.returnValue;
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [inTestRoom, userRole, selectedExam?.id, selectedExam?.title]);
+
+  // Pulihkan sesi ulangan aktif saat siswa kembali masuk/reload jika waktu masih tersisa
+  useEffect(() => {
+    if (userRole !== 'student' || !currentStudentId || inTestRoom || testResult || isSubmittingRef.current) return;
+
+    const saved = getActiveExamSession(currentStudentId);
+    if (!saved) return;
+
+    const matchingExam = exams.find((e) => e.id === saved.examId);
+    if (!matchingExam) return;
+
+    const remaining = getRemainingExamSeconds(saved);
+    if (remaining > 0) {
+      activeEndTimeRef.current = saved.endTimeMs;
+      startedAtMsRef.current = saved.startedAtMs;
+      startedAtIsoRef.current = saved.startedAtIso;
+      answersRef.current = saved.answers || {};
+      flaggedRef.current = saved.flaggedQuestions || [];
+      violationsRef.current = saved.violationsCount || 0;
+      selectedExamRef.current = matchingExam;
+
+      setSelectedExam(matchingExam);
+      setAnswers(saved.answers || {});
+      setFlaggedQuestions(saved.flaggedQuestions || []);
+      setViolationsCount(saved.violationsCount || 0);
+      setCurrentQIndex(saved.currentQIndex || 0);
+      setTimeLeftSeconds(remaining);
+      setWasAutoSubmittedByTimeout(false);
+      setResumedNotice(
+        `Sesi ulangan "${matchingExam.title}" dilanjutkan otomatis. Harap selesaikan sebelum waktu habis.`
+      );
+      setInTestRoom(true);
+      onExamLockChange?.(true, matchingExam.title);
+    }
+  }, [userRole, currentStudentId, exams, inTestRoom, testResult]);
+
+  // Simpan progres jawaban/soal/pelanggaran ke localStorage secara real-time selama ujian berlangsung
+  useEffect(() => {
+    if (!inTestRoom || !selectedExam || userRole !== 'student' || activeEndTimeRef.current <= 0) return;
+
+    saveActiveExamSession({
+      examId: selectedExam.id,
+      examTitle: selectedExam.title,
+      studentId: currentStudentId,
+      studentName: currentStudentName,
+      studentClass: currentStudentClass,
+      startedAtIso: startedAtIsoRef.current || new Date().toISOString(),
+      startedAtMs: startedAtMsRef.current || Date.now(),
+      endTimeMs: activeEndTimeRef.current,
+      answers,
+      flaggedQuestions,
+      violationsCount,
+      currentQIndex,
+      updatedAtMs: Date.now(),
+    });
+  }, [
+    inTestRoom,
+    selectedExam,
+    userRole,
+    currentStudentId,
+    currentStudentName,
+    currentStudentClass,
+    answers,
+    flaggedQuestions,
+    violationsCount,
+    currentQIndex,
+  ]);
+
   // Anti-Cheat Window Blur / Tab Switch Tracker (Student only)
   useEffect(() => {
     if (!inTestRoom || !selectedExam?.antiCheat.lockdownFullscreen || userRole !== 'student') return;
@@ -193,6 +319,7 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
       if (document.hidden) {
         setViolationsCount((prev) => {
           const nextVal = prev + 1;
+          violationsRef.current = nextVal;
           setShowViolationWarning(true);
           return nextVal;
         });
@@ -203,23 +330,24 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
     return () => window.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [inTestRoom, selectedExam, userRole]);
 
-  // Exam Countdown Timer
+  // Exam Countdown Timer berbasis waktu nyata (wall-clock endTimeMs)
   useEffect(() => {
-    if (!inTestRoom || timeLeftSeconds <= 0) return;
+    if (!inTestRoom || !selectedExam || userRole !== 'student') return;
 
-    const timer = setInterval(() => {
-      setTimeLeftSeconds((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleAutoSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    const tick = () => {
+      if (activeEndTimeRef.current <= 0) return;
+      const remaining = Math.max(0, Math.ceil((activeEndTimeRef.current - Date.now()) / 1000));
+      setTimeLeftSeconds(remaining);
+      if (remaining <= 0 && !isSubmittingRef.current) {
+        clearInterval(timer);
+        handleAutoSubmit(true);
+      }
+    };
 
+    tick();
+    const timer = setInterval(tick, 500);
     return () => clearInterval(timer);
-  }, [inTestRoom, timeLeftSeconds]);
+  }, [inTestRoom, selectedExam?.id, userRole]);
 
   const handleStartExamFlow = (exam: OnlineExam) => {
     if (userRole !== 'student') return; // Teachers do not take exams!
@@ -247,6 +375,41 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
       return;
     }
 
+    const now = Date.now();
+    const durationEndMs = now + examToUnlock.durationMinutes * 60 * 1000;
+    const deadlineTargetMs = deadlineInfo.targetDate?.getTime();
+    const endTimeMs =
+      deadlineTargetMs && deadlineTargetMs > now
+        ? Math.min(durationEndMs, deadlineTargetMs)
+        : durationEndMs;
+    const remainingSeconds = Math.max(1, Math.ceil((endTimeMs - now) / 1000));
+    const startedIso = new Date(now).toISOString();
+
+    activeEndTimeRef.current = endTimeMs;
+    startedAtMsRef.current = now;
+    startedAtIsoRef.current = startedIso;
+    answersRef.current = {};
+    flaggedRef.current = [];
+    violationsRef.current = 0;
+    selectedExamRef.current = examToUnlock;
+    isSubmittingRef.current = false;
+
+    saveActiveExamSession({
+      examId: examToUnlock.id,
+      examTitle: examToUnlock.title,
+      studentId: currentStudentId,
+      studentName: currentStudentName,
+      studentClass: currentStudentClass,
+      startedAtIso: startedIso,
+      startedAtMs: now,
+      endTimeMs,
+      answers: {},
+      flaggedQuestions: [],
+      violationsCount: 0,
+      currentQIndex: 0,
+      updatedAtMs: now,
+    });
+
     setSelectedExam(examToUnlock);
     setShowTokenModal(false);
     setExamToUnlock(null);
@@ -254,8 +417,11 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
     setAnswers({});
     setFlaggedQuestions([]);
     setViolationsCount(0);
-    setTimeLeftSeconds(examToUnlock.durationMinutes * 60);
+    setWasAutoSubmittedByTimeout(false);
+    setResumedNotice(null);
+    setTimeLeftSeconds(remainingSeconds);
     setInTestRoom(true);
+    onExamLockChange?.(true, examToUnlock.title);
   };
 
   const handleDelete = async (examId: string) => {
@@ -277,35 +443,48 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
     );
   };
 
-  const handleAutoSubmit = async () => {
-    if (!selectedExam || isSubmitting) return;
+  const handleAutoSubmit = async (isTimeExpired = false) => {
+    const activeExam = selectedExamRef.current || selectedExam;
+    if (!activeExam || isSubmittingRef.current) return;
+
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
+
+    const finalAnswers = answersRef.current;
+    const finalViolations = violationsRef.current;
+    const finalFlagged = flaggedRef.current;
+
+    clearActiveExamSession(currentStudentId);
+    activeEndTimeRef.current = 0;
+    onExamLockChange?.(false);
+
     try {
-      const res = await onSubmitExam(selectedExam.id, answers, violationsCount, flaggedQuestions);
-      const mcQuestions = (selectedExam.questions || []).filter(
+      const res = await onSubmitExam(activeExam.id, finalAnswers, finalViolations, finalFlagged);
+      const mcQuestions = (activeExam.questions || []).filter(
         (q) => q.type === 'multiple_choice' || (q.options && q.options.length > 0 && q.type !== 'essay')
       );
       let correct = 0;
       mcQuestions.forEach((q) => {
-        if (answers[q.id] !== undefined && Number(answers[q.id]) === Number(q.correctIndex)) {
+        if (finalAnswers[q.id] !== undefined && Number(finalAnswers[q.id]) === Number(q.correctIndex)) {
           correct++;
         }
       });
       const calcScore = mcQuestions.length > 0 ? Math.round((correct / mcQuestions.length) * 100) : 100;
 
+      setWasAutoSubmittedByTimeout(isTimeExpired);
       setTestResult(
         res || {
           studentId: currentStudentId,
           studentName: currentStudentName,
           studentClass: currentStudentClass,
-          startedAt: new Date().toISOString(),
+          startedAt: startedAtIsoRef.current || new Date().toISOString(),
           finishedAt: new Date().toISOString(),
-          answers,
-          flaggedQuestions,
+          answers: finalAnswers,
+          flaggedQuestions: finalFlagged,
           score: calcScore,
           maxScore: 100,
-          isPassed: calcScore >= (selectedExam.passingScore || 75),
-          violationsCount,
+          isPassed: calcScore >= (activeExam.passingScore || 75),
+          violationsCount: finalViolations,
         }
       );
       setInTestRoom(false);
@@ -314,6 +493,7 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
       setInTestRoom(false);
     } finally {
       setIsSubmitting(false);
+      isSubmittingRef.current = false;
     }
   };
 
@@ -614,21 +794,23 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
     doc.text(`${signatories.schoolName} KOTA DEPOK`, 148, 23, { align: 'center' });
     doc.setFont('times', 'normal');
     doc.setFontSize(8);
-    doc.text('Kompetensi Keahlian: Rekayasa Perangkat Lunak & Gim (PPLG) • TJKT • DKV • MPLB • Akuntansi', 148, 27, { align: 'center' });
-    doc.text(`${signatories.schoolAddress} | Telp: ${signatories.schoolPhone} | NPSN: ${signatories.schoolNpsn}`, 148, 31, { align: 'center' });
+    doc.text(formatKopKompetensiLine(majors, 'compact'), 148, 27, { align: 'center' });
+    doc.setFontSize(7.5);
+    doc.text(`${signatories.schoolAddress} | Telp: ${signatories.schoolPhone}`, 148, 30.8, { align: 'center' });
+    doc.text(`Website: ${signatories.schoolWebsite} | Email: ${signatories.schoolEmail}`, 148, 34.2, { align: 'center' });
 
     doc.setLineWidth(0.8);
-    doc.line(14, 33, 283, 33);
+    doc.line(14, 36.2, 283, 36.2);
     doc.setLineWidth(0.3);
-    doc.line(14, 34, 283, 34);
+    doc.line(14, 37.2, 283, 37.2);
 
     // 2. JUDUL DOKUMEN
     doc.setFont('times', 'bold');
     doc.setFontSize(11);
-    doc.text(`LEMBAR REKAPITULASI HASIL ULANGAN CBT: ${exam.title.toUpperCase()}`, 148, 40, { align: 'center' });
+    doc.text(`LEMBAR REKAPITULASI HASIL ULANGAN CBT: ${exam.title.toUpperCase()}`, 148, 43, { align: 'center' });
     doc.setFont('times', 'italic');
     doc.setFontSize(8.5);
-    doc.text(`Kode Ujian: ${exam.code} • Mata Pelajaran: ${exam.subject} • KKM: ${exam.passingScore || 75}`, 148, 44, { align: 'center' });
+    doc.text(`Kode Ujian: ${exam.code} • Mata Pelajaran: ${exam.subject} • KKM: ${exam.passingScore || 75}`, 148, 47, { align: 'center' });
 
     // 3. STATISTIK
     let totalScore = 0;
@@ -648,19 +830,21 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
     const avgScore = resultsToExport.length > 0 ? (totalScore / resultsToExport.length).toFixed(1) : '0';
     const passRate = resultsToExport.length > 0 ? Math.round((passedCount / resultsToExport.length) * 100) : 0;
     const classLabel = targetClassFilter === 'all' ? (exam.targetClass || 'Semua Rombel') : targetClassFilter;
+    const resolvedMajor = resolveProgramKeahlian(classLabel, classes, majors);
 
     doc.setFont('times', 'normal');
     doc.setFontSize(8.5);
-    doc.text(`Rombel / Kelas : ${classLabel}`, 14, 50);
-    doc.text(`Guru Pengampu  : ${exam.teacher || signatories.guru.name}`, 14, 54);
-    doc.text(`Status Akses Siswa : ${exam.isScoreAnnounced ? 'Sudah Diumumkan' : 'Belum Diumumkan (Rahasia)'}`, 180, 50);
-    doc.text(`Lokasi & Tanggal   : ${signatories.printLocation}, ${signatories.printDateIndo}`, 180, 54);
+    doc.text(`Rombel / Kelas   : ${classLabel}`, 14, 53);
+    doc.text(`Program Keahlian : ${resolvedMajor.formatted}`, 14, 57.5);
+    doc.text(`Guru Pengampu    : ${exam.teacher || signatories.guru.name}`, 14, 62);
+    doc.text(`Status Akses Siswa : ${exam.isScoreAnnounced ? 'Sudah Diumumkan' : 'Belum Diumumkan (Rahasia)'}`, 182, 53);
+    doc.text(`Lokasi & Tanggal   : ${signatories.printLocation}, ${signatories.printDateIndo}`, 182, 57.5);
 
     doc.setFont('times', 'bold');
     doc.text(
       `Statistik: Terdata: ${resultsToExport.length} Siswa | Rata-rata: ${avgScore}/100 | Lulus KKM: ${passedCount} (${passRate}%) | Remedial: ${resultsToExport.length - passedCount} Siswa`,
       14,
-      60
+      68
     );
 
     // 4. TABEL
@@ -697,7 +881,7 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
 
     const runAutoTable = typeof autoTable === 'function' ? autoTable : (autoTable as any).default;
     runAutoTable(doc, {
-      startY: 63,
+      startY: 71,
       head: headers,
       body: body,
       theme: 'grid',
@@ -795,20 +979,22 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
     doc.text(`${signatories.schoolName} KOTA DEPOK`, 148, 23, { align: 'center' });
     doc.setFont('times', 'normal');
     doc.setFontSize(8);
-    doc.text('Kompetensi Keahlian: Rekayasa Perangkat Lunak & Gim (PPLG) • TJKT • DKV • MPLB • Akuntansi', 148, 27, { align: 'center' });
-    doc.text(`${signatories.schoolAddress} | Telp: ${signatories.schoolPhone} | NPSN: ${signatories.schoolNpsn}`, 148, 31, { align: 'center' });
+    doc.text(formatKopKompetensiLine(majors, 'compact'), 148, 27, { align: 'center' });
+    doc.setFontSize(7.5);
+    doc.text(`${signatories.schoolAddress} | Telp: ${signatories.schoolPhone}`, 148, 30.8, { align: 'center' });
+    doc.text(`Website: ${signatories.schoolWebsite} | Email: ${signatories.schoolEmail}`, 148, 34.2, { align: 'center' });
 
     doc.setLineWidth(0.8);
-    doc.line(14, 33, 283, 33);
+    doc.line(14, 36.2, 283, 36.2);
     doc.setLineWidth(0.3);
-    doc.line(14, 34, 283, 34);
+    doc.line(14, 37.2, 283, 37.2);
 
     doc.setFont('times', 'bold');
     doc.setFontSize(11);
-    doc.text('LEMBAR REKAPITULASI HASIL ULANGAN CBT TERPADU (SEMUA KELAS & UJIAN)', 148, 40, { align: 'center' });
+    doc.text('LEMBAR REKAPITULASI HASIL ULANGAN CBT TERPADU (SEMUA KELAS & UJIAN)', 148, 43, { align: 'center' });
     doc.setFont('times', 'italic');
     doc.setFontSize(8.5);
-    doc.text('Tahun Ajaran 2025/2026 — Semester Ganjil', 148, 44, { align: 'center' });
+    doc.text('Tahun Ajaran 2025/2026 — Semester Ganjil', 148, 47, { align: 'center' });
 
     const headers = [
       ['No', 'NIS', 'ID Siswa', 'Nama Siswa', 'Kelas', 'Mata Pelajaran', 'Judul Ulangan', 'KKM', 'Nilai', 'Status', 'Tab Switch']
@@ -871,24 +1057,32 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
     const avgOverall = grandTotal > 0 ? (grandScoreSum / grandTotal).toFixed(1) : '0';
     const passRate = grandTotal > 0 ? Math.round((grandPassed / grandTotal) * 100) : 0;
     const classLabel = targetClassFilter === 'all' ? 'Seluruh Rombel' : targetClassFilter;
+    const majorSourceClass =
+      targetClassFilter !== 'all'
+        ? targetClassFilter
+        : selectedExamId !== 'all' && filteredExams[0]?.targetClass
+        ? filteredExams[0].targetClass
+        : 'all';
+    const resolvedMajor = resolveProgramKeahlian(majorSourceClass, classes, majors);
 
     doc.setFont('times', 'normal');
     doc.setFontSize(8.5);
-    doc.text(`Filter Rombel: ${classLabel}`, 14, 50);
-    doc.text(`Filter Ujian : ${selectedExamId === 'all' ? 'Seluruh Ulangan CBT' : 'Ujian Terpilih'}`, 14, 54);
-    doc.text(`Lokasi & Tanggal : ${signatories.printLocation}, ${signatories.printDateIndo}`, 180, 50);
-    doc.text(`Total Baris Nilai: ${grandTotal} Data Siswa`, 180, 54);
+    doc.text(`Rombel / Kelas   : ${classLabel}`, 14, 53);
+    doc.text(`Program Keahlian : ${resolvedMajor.formatted}`, 14, 57.5);
+    doc.text(`Filter Ujian     : ${selectedExamId === 'all' ? 'Seluruh Ulangan CBT' : filteredExams[0]?.title || 'Ujian Terpilih'}`, 14, 62);
+    doc.text(`Lokasi & Tanggal : ${signatories.printLocation}, ${signatories.printDateIndo}`, 182, 53);
+    doc.text(`Total Baris Nilai: ${grandTotal} Data Siswa`, 182, 57.5);
 
     doc.setFont('times', 'bold');
     doc.text(
       `Statistik: Terdata: ${grandTotal} Siswa | Rata-rata: ${avgOverall}/100 | Lulus KKM: ${grandPassed} (${passRate}%) | Remedial: ${grandTotal - grandPassed} Siswa`,
       14,
-      60
+      68
     );
 
     const runAutoTable = typeof autoTable === 'function' ? autoTable : (autoTable as any).default;
     runAutoTable(doc, {
-      startY: 63,
+      startY: 71,
       head: headers,
       body: body,
       theme: 'grid',
@@ -1073,6 +1267,23 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
           </div>
         )}
 
+        {/* Banner Sesi Dilanjutkan (jika siswa sempat keluar/login ulang) */}
+        {resumedNotice && (
+          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 flex items-center justify-between gap-3 text-xs font-bold">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>{resumedNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setResumedNotice(null)}
+              className="text-amber-700 hover:text-amber-900 p-1 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {/* Top Floating CBT Bar */}
         <div className="bg-slate-900 text-white p-4 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -1102,14 +1313,14 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
             {/* Anti-cheat status */}
             <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-emerald-950/80 text-emerald-300 border border-emerald-800/80 rounded-xl text-xs font-semibold">
               <Shield className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Anti-Cheat Aktif</span>
+              <span>Mode Ujian Terkunci</span>
             </div>
 
             {/* Finish Button */}
             <button
-              onClick={handleAutoSubmit}
+              onClick={() => handleAutoSubmit(false)}
               disabled={isSubmitting}
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-extrabold transition shadow-lg shadow-rose-900/40 flex items-center gap-1.5"
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-extrabold transition shadow-lg shadow-rose-900/40 flex items-center gap-1.5 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               {isSubmitting ? 'Mengirim...' : 'Selesai & Kumpulkan'}
@@ -1295,7 +1506,7 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
 
         <div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-            Jawaban Ulangan Terkumpul!
+            {wasAutoSubmittedByTimeout ? 'Waktu Habis — Jawaban Otomatis Terkumpul!' : 'Jawaban Ulangan Terkumpul!'}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             {selectedExam.title} • {selectedExam.subject}
@@ -1330,8 +1541,9 @@ export const OnlineExamView: React.FC<OnlineExamViewProps> = ({
           onClick={() => {
             setTestResult(null);
             setSelectedExam(null);
+            setWasAutoSubmittedByTimeout(false);
           }}
-          className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-lg shadow-indigo-200"
+          className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-lg shadow-indigo-200 cursor-pointer"
         >
           Kembali ke Daftar Ulangan
         </button>

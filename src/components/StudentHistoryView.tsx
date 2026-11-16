@@ -45,9 +45,10 @@ import {
   Subject,
   TabType,
   ClassRoom,
-  ExamResult
+  ExamResult,
+  MajorItem
 } from '../types';
-import { INITIAL_USERS_ROSTER } from '../data/schoolData';
+import { INITIAL_USERS_ROSTER, INITIAL_MAJORS } from '../data/schoolData';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -57,6 +58,10 @@ import {
   detectPrintLocation,
   setManualPrintLocation
 } from '../utils/locationHelper';
+import {
+  resolveProgramKeahlian,
+  formatKopKompetensiLine
+} from '../utils/majorHelper';
 
 export interface StudentHistoryItem {
   id: string;
@@ -99,6 +104,7 @@ interface StudentHistoryViewProps {
   assessments: AssessmentItem[];
   subjects: Subject[];
   classes?: ClassRoom[];
+  majors?: MajorItem[];
   onNavigateTab: (tab: TabType) => void;
   onUpdateExam?: (examId: string, updates: Partial<OnlineExam>) => Promise<void>;
 }
@@ -111,6 +117,7 @@ export const StudentHistoryView: React.FC<StudentHistoryViewProps> = ({
   assessments,
   subjects,
   classes = [],
+  majors = INITIAL_MAJORS,
   onNavigateTab,
   onUpdateExam,
 }) => {
@@ -805,6 +812,12 @@ export const StudentHistoryView: React.FC<StudentHistoryViewProps> = ({
     return { total, avg, passed, passRate };
   }, [rowsToPrint]);
 
+  // Program Keahlian dinamis mengikuti Rombel yang dipilih pada pratinjau/cetak PDF
+  const resolvedPrintMajor = useMemo(
+    () => resolveProgramKeahlian(printClassFilter, classes, majors),
+    [printClassFilter, classes, majors]
+  );
+
   // Download Dokumen PDF Resmi Guru via jsPDF
   const handleDownloadTeacherRecapPdf = () => {
     if (rowsToPrint.length === 0) {
@@ -824,22 +837,24 @@ export const StudentHistoryView: React.FC<StudentHistoryViewProps> = ({
     doc.text(`${signatories.schoolName} KOTA DEPOK`, 148, 23, { align: 'center' });
     doc.setFont('times', 'normal');
     doc.setFontSize(8);
-    doc.text('Kompetensi Keahlian: Rekayasa Perangkat Lunak & Gim (PPLG) • TJKT • DKV • MPLB • Akuntansi', 148, 27, { align: 'center' });
-    doc.text(`${signatories.schoolAddress} | Telp: ${signatories.schoolPhone} | NPSN: ${signatories.schoolNpsn}`, 148, 31, { align: 'center' });
+    doc.text(formatKopKompetensiLine(majors, 'compact'), 148, 27, { align: 'center' });
+    doc.setFontSize(7.5);
+    doc.text(`${signatories.schoolAddress} | Telp: ${signatories.schoolPhone}`, 148, 30.8, { align: 'center' });
+    doc.text(`Website: ${signatories.schoolWebsite} | Email: ${signatories.schoolEmail}`, 148, 34.2, { align: 'center' });
 
     // Garis Kop Surat
     doc.setLineWidth(0.8);
-    doc.line(14, 33, 283, 33);
+    doc.line(14, 36.2, 283, 36.2);
     doc.setLineWidth(0.3);
-    doc.line(14, 34, 283, 34);
+    doc.line(14, 37.2, 283, 37.2);
 
     // 2. JUDUL DOKUMEN
     doc.setFont('times', 'bold');
     doc.setFontSize(11);
-    doc.text('LEMBAR REKAPITULASI NILAI SISWA & EVALUASI AKADEMIK', 148, 40, { align: 'center' });
+    doc.text('LEMBAR REKAPITULASI NILAI SISWA & EVALUASI AKADEMIK', 148, 43, { align: 'center' });
     doc.setFont('times', 'italic');
     doc.setFontSize(8.5);
-    doc.text('Tahun Ajaran 2025/2026 — Semester Ganjil', 148, 44, { align: 'center' });
+    doc.text('Tahun Ajaran 2025/2026 — Semester Ganjil', 148, 47, { align: 'center' });
 
     // 3. METADATA & STATISTIK
     doc.setFont('times', 'normal');
@@ -854,17 +869,19 @@ export const StudentHistoryView: React.FC<StudentHistoryViewProps> = ({
         ? 'Tugas Harian'
         : 'Asesmen & Proyek';
 
-    doc.text(`Rombel / Kelas : ${classLabel}`, 14, 50);
-    doc.text(`Kategori : ${catLabel}`, 14, 54);
-    doc.text(`Dicetak Oleh : ${signatories.guru.name}`, 180, 50);
-    doc.text(`Lokasi & Tanggal : ${signatories.printLocation}, ${signatories.printDateIndo}`, 180, 54);
+    doc.text(`Rombel / Kelas   : ${classLabel}`, 14, 53);
+    doc.text(`Program Keahlian : ${resolvedPrintMajor.formatted}`, 14, 57.5);
+    doc.text(`Kategori         : ${catLabel}`, 14, 62);
+    doc.text(`Guru Pengampu    : ${signatories.guru.name}`, 182, 53);
+    doc.text(`Standar KKM      : 75`, 182, 57.5);
+    doc.text(`Lokasi & Tanggal : ${signatories.printLocation}, ${signatories.printDateIndo}`, 182, 62);
 
     // Ringkasan Statistik
     doc.setFont('times', 'bold');
     doc.text(
       `Statistik: Total Data: ${printStats.total} Siswa | Rata-rata Nilai: ${printStats.avg}/100 | Tuntas KKM: ${printStats.passed} Siswa (${printStats.passRate}%) | Belum Tuntas: ${printStats.total - printStats.passed} Siswa`,
       14,
-      60
+      68
     );
 
     // 4. TABEL REKAP NILAI
@@ -894,7 +911,7 @@ export const StudentHistoryView: React.FC<StudentHistoryViewProps> = ({
 
     const runAutoTable = typeof autoTable === 'function' ? autoTable : (autoTable as any).default;
     runAutoTable(doc, {
-      startY: 63,
+      startY: 71,
       head: tableHeaders,
       body: tableBody,
       theme: 'grid',
@@ -1000,6 +1017,8 @@ export const StudentHistoryView: React.FC<StudentHistoryViewProps> = ({
     });
     const studentNis = getStudentNis(currentUser.id, currentUser.name);
 
+    const signatories = getSignatoriesInfo(currentUser, printLocation);
+
     const doc = new jsPDF('portrait', 'mm', 'a4');
 
     // 1. KOP SURAT
@@ -1010,29 +1029,36 @@ export const StudentHistoryView: React.FC<StudentHistoryViewProps> = ({
     doc.setFontSize(13);
     doc.text('SMK CITRA NEGARA KOTA DEPOK', 105, 23, { align: 'center' });
     doc.setFont('times', 'normal');
-    doc.setFontSize(8);
-    doc.text('Jl. Tanah Baru No. 100, Beji, Kota Depok | Telp: (021) 7721-3344 | NPSN: 20268845', 105, 27, { align: 'center' });
+    doc.setFontSize(7.5);
+    doc.text(signatories.schoolAddress, 105, 27, { align: 'center' });
+    doc.text(`Telp: ${signatories.schoolPhone} | Website: ${signatories.schoolWebsite} | Email: ${signatories.schoolEmail}`, 105, 30.5, { align: 'center' });
 
     doc.setLineWidth(0.8);
-    doc.line(14, 29, 196, 29);
+    doc.line(14, 32.5, 196, 32.5);
     doc.setLineWidth(0.3);
-    doc.line(14, 30, 196, 30);
+    doc.line(14, 33.5, 196, 33.5);
 
     // 2. JUDUL
     doc.setFont('times', 'bold');
     doc.setFontSize(11);
-    doc.text('TRANSKRIP RIWAYAT PENGERJAAN & NILAI SISWA', 105, 36, { align: 'center' });
+    doc.text('TRANSKRIP RIWAYAT PENGERJAAN & NILAI SISWA', 105, 39.5, { align: 'center' });
     doc.setFont('times', 'italic');
     doc.setFontSize(8.5);
-    doc.text('Semester Ganjil - Tahun Ajaran 2025/2026', 105, 40, { align: 'center' });
+    doc.text('Semester Ganjil - Tahun Ajaran 2025/2026', 105, 43.5, { align: 'center' });
 
     // 3. METADATA
+    const studentClassName = currentUser.class || 'XII PPLG 2';
+    const studentMajor = resolveProgramKeahlian(studentClassName, classes, majors, {
+      explicitMajorCode: currentUser.majorCode,
+      explicitMajorName: currentUser.majorName,
+    });
     doc.setFont('times', 'normal');
     doc.setFontSize(8.5);
-    doc.text(`Nama Siswa   : ${currentUser.name}`, 14, 46);
-    doc.text(`NIS / NISN   : ${studentNis}`, 14, 50);
-    doc.text(`Kelas / Rombel : ${currentUser.class || 'XII PPLG 2'}`, 120, 46);
-    doc.text(`Rata-rata Nilai: ${studentStats.avgScore} / 100`, 120, 50);
+    doc.text(`Nama Siswa       : ${currentUser.name}`, 14, 49.5);
+    doc.text(`NIS / NISN       : ${studentNis}`, 14, 53.5);
+    doc.text(`Program Keahlian : ${studentMajor.formatted}`, 14, 57.5);
+    doc.text(`Kelas / Rombel   : ${studentClassName}`, 128, 49.5);
+    doc.text(`Rata-rata Nilai  : ${studentStats.avgScore} / 100`, 128, 53.5);
 
     // 4. TABEL
     const headers = [['No', 'Judul Tugas / Ulangan', 'Mata Pelajaran', 'Kategori', 'KKM', 'Nilai', 'Status', 'Waktu Kirim']];
@@ -1054,7 +1080,7 @@ export const StudentHistoryView: React.FC<StudentHistoryViewProps> = ({
     });
 
     autoTable(doc, {
-      startY: 54,
+      startY: 62,
       head: headers,
       body: body,
       theme: 'grid',
@@ -2038,14 +2064,14 @@ export const StudentHistoryView: React.FC<StudentHistoryViewProps> = ({
                       <h1 className="font-black text-xl tracking-wide uppercase m-0 leading-tight mt-1 text-slate-900">
                         SMK CITRA NEGARA KOTA DEPOK
                       </h1>
-                      <p className="text-[11px] font-medium text-slate-800 m-0 mt-1">
-                        Kompetensi Keahlian: Rekayasa Perangkat Lunak & Gim (PPLG) • Teknik Komputer & Jaringan (TJKT) • DKV • MPLB • Akuntansi
+                      <p className="text-[10.5px] font-medium text-slate-800 m-0 mt-1 leading-snug">
+                        {formatKopKompetensiLine(majors, 'full')}
                       </p>
                       <p className="text-[10px] text-slate-600 m-0">
-                        Jl. Tanah Baru No. 100, Beji, Kota Depok, Jawa Barat 16421 | Telp: (021) 7721-3344
+                        Jl. Tanah Baru Jl. Kemiri Jaya II No.99, RT.03/RW.01, Beji, Kecamatan Beji, Kota Depok, Jawa Barat 16421 | Telp: (021) 77201052
                       </p>
                       <p className="text-[10px] text-slate-600 m-0">
-                        NPSN: 20268845 | NSS: 402026501099 | Website: www.smkcitranegara.sch.id | Email: info@smkcitranegara.sch.id
+                        Website: https://www.citranegara.online/ | Email: info@citranegara.sch.id
                       </p>
                     </div>
                   </div>
@@ -2061,33 +2087,41 @@ export const StudentHistoryView: React.FC<StudentHistoryViewProps> = ({
                   </div>
 
                   {/* 3. METADATA INFORMASI */}
-                  <div className="grid grid-cols-2 gap-x-8 gap-y-1 text-xs border border-slate-300 p-2.5 bg-slate-50/60 rounded">
-                    <div className="space-y-0.5">
-                      <div>
-                        <span className="font-bold inline-block w-36">Satuan Pendidikan</span>
-                        <span>: SMK CITRA NEGARA</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-xs border border-slate-300 p-2.5 bg-slate-50/60 rounded">
+                    <div className="space-y-1">
+                      <div className="flex items-start">
+                        <span className="font-bold w-36 shrink-0">Satuan Pendidikan</span>
+                        <span className="mr-1 shrink-0">:</span>
+                        <span>SMK CITRA NEGARA</span>
                       </div>
-                      <div>
-                        <span className="font-bold inline-block w-36">Rombel / Kelas</span>
-                        <span>: <strong>{printClassFilter === 'all' ? 'Seluruh Rombel Terdata' : printClassFilter}</strong></span>
+                      <div className="flex items-start">
+                        <span className="font-bold w-36 shrink-0">Rombel / Kelas</span>
+                        <span className="mr-1 shrink-0">:</span>
+                        <strong>{printClassFilter === 'all' ? 'Seluruh Rombel Terdata' : printClassFilter}</strong>
                       </div>
-                      <div>
-                        <span className="font-bold inline-block w-36">Program Keahlian</span>
-                        <span>: Pengembangan Perangkat Lunak & Gim (PPLG)</span>
+                      <div className="flex items-start">
+                        <span className="font-bold w-36 shrink-0">Program Keahlian</span>
+                        <span className="mr-1 shrink-0">:</span>
+                        <strong>{resolvedPrintMajor.formatted}</strong>
                       </div>
                     </div>
-                    <div className="space-y-0.5">
-                      <div>
-                        <span className="font-bold inline-block w-36">Guru Pengampu</span>
-                        <span>: <strong>{currentUser.name}</strong></span>
+                    <div className="space-y-1">
+                      <div className="flex items-start">
+                        <span className="font-bold w-36 shrink-0">Guru Pengampu</span>
+                        <span className="mr-1 shrink-0">:</span>
+                        <strong>{currentUser.name}</strong>
                       </div>
-                      <div>
-                        <span className="font-bold inline-block w-36">Standar Kelulusan (KKM)</span>
-                        <span>: <strong>75</strong></span>
+                      <div className="flex items-start">
+                        <span className="font-bold w-36 shrink-0">Standar Kelulusan (KKM)</span>
+                        <span className="mr-1 shrink-0">:</span>
+                        <strong>75</strong>
                       </div>
-                      <div>
-                        <span className="font-bold inline-block w-36">Lokasi & Tanggal</span>
-                        <span>: <strong>{printLocation}</strong>, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                      <div className="flex items-start">
+                        <span className="font-bold w-36 shrink-0">Lokasi & Tanggal</span>
+                        <span className="mr-1 shrink-0">:</span>
+                        <span>
+                          <strong>{printLocation}</strong>, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                        </span>
                       </div>
                     </div>
                   </div>

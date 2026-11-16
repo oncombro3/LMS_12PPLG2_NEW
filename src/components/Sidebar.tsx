@@ -25,6 +25,7 @@ import {
   History,
   Menu,
   X,
+  Lock,
 } from 'lucide-react';
 import { UserRole, TabType } from '../types';
 
@@ -48,6 +49,7 @@ interface SidebarProps {
   isMobileOpen?: boolean;
   onCloseMobile?: () => void;
   onToggleMobile?: () => void;
+  isExamLocked?: boolean;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -68,6 +70,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isMobileOpen = false,
   onCloseMobile,
   onToggleMobile,
+  isExamLocked = false,
 }) => {
   const getNavItems = () => {
     // 1. ROLE ADMIN (Pusat Registrasi Akun & Rombel Kelas)
@@ -349,34 +352,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
+              const isLockedItem = isExamLocked && item.id !== 'exams';
 
               return (
                 <button
                   key={item.id}
                   onClick={() => onSelectTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs font-extrabold transition-all group ${
+                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs font-extrabold transition-all group cursor-pointer ${
                     isActive
                       ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200'
+                      : isLockedItem
+                      ? 'text-slate-400 hover:bg-rose-50/70 hover:text-rose-700'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Icon
                       className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${
-                        isActive ? 'text-white' : 'text-slate-400 group-hover:text-indigo-600'
+                        isActive ? 'text-white' : isLockedItem ? 'text-slate-300 group-hover:text-rose-500' : 'text-slate-400 group-hover:text-indigo-600'
                       }`}
                     />
                     <span className="truncate">{item.label}</span>
                   </div>
 
-                  {item.badge && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                        isActive ? 'bg-white/20 text-white' : item.badgeColor || 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
+                  {isLockedItem ? (
+                    <Lock className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                  ) : (
+                    item.badge && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                          isActive ? 'bg-white/20 text-white' : item.badgeColor || 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )
                   )}
                 </button>
               );
@@ -497,6 +507,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
+                const isLockedItem = isExamLocked && item.id !== 'exams';
                 return (
                   <button
                     key={item.id}
@@ -507,26 +518,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs font-extrabold transition-all group cursor-pointer ${
                       isActive
                         ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200'
+                        : isLockedItem
+                        ? 'text-slate-400 hover:bg-rose-50/70 hover:text-rose-700'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <Icon
                         className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${
-                          isActive ? 'text-white' : 'text-slate-400 group-hover:text-indigo-600'
+                          isActive ? 'text-white' : isLockedItem ? 'text-slate-300 group-hover:text-rose-500' : 'text-slate-400 group-hover:text-indigo-600'
                         }`}
                       />
                       <span className="truncate">{item.label}</span>
                     </div>
 
-                    {item.badge && (
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                          isActive ? 'bg-white/20 text-white' : item.badgeColor || 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
+                    {isLockedItem ? (
+                      <Lock className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    ) : (
+                      item.badge && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                            isActive ? 'bg-white/20 text-white' : item.badgeColor || 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )
                     )}
                   </button>
                 );

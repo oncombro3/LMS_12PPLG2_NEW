@@ -147,11 +147,11 @@ export const getSignatoriesInfo = (
 ): SignatoriesInfo => {
   const schoolName = 'SMK CITRA NEGARA';
   const schoolCity = 'Kota Depok';
-  const schoolAddress = 'Jl. Tanah Baru No. 100, Beji, Kota Depok, Jawa Barat 16421';
-  const schoolPhone = '(021) 7721-3344';
-  const schoolNpsn = '20268845';
-  const schoolEmail = 'info@smkcitranegara.sch.id';
-  const schoolWebsite = 'www.smkcitranegara.sch.id';
+  const schoolAddress = 'Jl. Tanah Baru Jl. Kemiri Jaya II No.99, RT.03/RW.01, Beji, Kecamatan Beji, Kota Depok, Jawa Barat 16421';
+  const schoolPhone = '(021) 77201052';
+  const schoolNpsn = '';
+  const schoolEmail = 'info@citranegara.sch.id';
+  const schoolWebsite = 'https://www.citranegara.online/';
 
   // 1. Data Kepala Sekolah SMK CITRA NEGARA
   const foundKepsek = INITIAL_USERS_ROSTER.find((u) => u.role === 'kepalasekolah');

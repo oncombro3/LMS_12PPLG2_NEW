@@ -47,6 +47,12 @@ import { VisitorLandingView } from './components/VisitorLandingView';
 import { LoginModal } from './components/LoginModal';
 import { ProfileView } from './components/ProfileView';
 import { api, DbServerStatus } from './services/api';
+import {
+  getActiveExamSession,
+  clearActiveExamSession,
+  getRemainingExamSeconds,
+} from './utils/examSessionHelper';
+import { Lock, Clock, CheckCircle2 } from 'lucide-react';
 
 export default function App() {
   // Visitor Portal & Authentication State (Persistent across sessions)
@@ -126,6 +132,20 @@ export default function App() {
   // Modals & Presets
   const [showAnnouncementsModal, setShowAnnouncementsModal] = useState(false);
   const [sandboxPreset, setSandboxPreset] = useState<{ code: string; language: string } | null>(null);
+  const [isExamsSynced, setIsExamsSynced] = useState(false);
+  const [isExamLocked, setIsExamLocked] = useState(false);
+  const [lockedExamTitle, setLockedExamTitle] = useState('');
+  const [examNavWarningModal, setExamNavWarningModal] = useState<{
+    open: boolean;
+    allowForceLogout?: boolean;
+    examTitle?: string;
+  }>({ open: false });
+  const [expiredAutoSubmitModal, setExpiredAutoSubmitModal] = useState<{
+    open: boolean;
+    examTitle: string;
+    answeredCount: number;
+  }>({ open: false, examTitle: '', answeredCount: 0 });
+  const autoSubmittingExpiredRef = React.useRef<string | null>(null);
 
   // Refresh DB Health Status
   const refreshDbStatus = async () => {
@@ -167,6 +187,8 @@ export default function App() {
         if (annList?.length) setAnnouncements(annList);
       } catch (err) {
         console.warn('Backend sync warning:', err);
+      } finally {
+        setIsExamsSynced(true);
       }
     };
 
@@ -176,6 +198,64 @@ export default function App() {
   const currentBaseUser = customLoggedInUser || USERS[currentUserRole] || USERS.student;
   const currentUser: User =
     usersRoster.find((u) => u.id === currentBaseUser.id) || currentBaseUser;
+
+  // Enforce CBT exam lock & handle resume / auto-submit when student logs back in or reloads
+  useEffect(() => {
+    if (!isLoggedIn || currentUser.role !== 'student' || !isExamsSynced) {
+      if (!isLoggedIn || currentUser.role !== 'student') {
+        setIsExamLocked(false);
+        setLockedExamTitle('');
+      }
+      return;
+    }
+
+    const activeSession = getActiveExamSession(currentUser.id);
+    if (!activeSession) {
+      return;
+    }
+
+    const targetExam = exams.find((e) => e.id === activeSession.examId);
+    if (!targetExam) {
+      clearActiveExamSession(currentUser.id);
+      setIsExamLocked(false);
+      setLockedExamTitle('');
+      return;
+    }
+
+    const remaining = getRemainingExamSeconds(activeSession);
+    if (remaining > 0) {
+      setIsExamLocked(true);
+      setLockedExamTitle(targetExam.title);
+      if (activeTab !== 'exams') {
+        setActiveTab('exams');
+      }
+    } else {
+      if (autoSubmittingExpiredRef.current === activeSession.examId) return;
+      autoSubmittingExpiredRef.current = activeSession.examId;
+      clearActiveExamSession(currentUser.id);
+      setIsExamLocked(false);
+      setLockedExamTitle('');
+      setActiveTab('exams');
+
+      const answeredCount = Object.keys(activeSession.answers || {}).filter(
+        (k) => activeSession.answers[k] !== undefined && activeSession.answers[k] !== ''
+      ).length;
+
+      handleSubmitExam(
+        activeSession.examId,
+        activeSession.answers || {},
+        activeSession.violationsCount || 0,
+        activeSession.flaggedQuestions || []
+      ).finally(() => {
+        autoSubmittingExpiredRef.current = null;
+        setExpiredAutoSubmitModal({
+          open: true,
+          examTitle: targetExam.title,
+          answeredCount,
+        });
+      });
+    }
+  }, [isLoggedIn, currentUser.id, currentUser.role, isExamsSynced, exams, activeTab]);
 
   // --- Handlers: Admin Class & User Registration ---
   const handleCreateClass = async (classData: {
@@ -841,9 +921,30 @@ export default function App() {
     );
   };
 
+  const guardNavigation = (action: () => void, allowIfExamTab = false) => {
+    const activeSession = currentUser.role === 'student' ? getActiveExamSession(currentUser.id) : null;
+    const locked = isExamLocked || Boolean(activeSession && getRemainingExamSeconds(activeSession) > 0);
+    if (isLoggedIn && currentUser.role === 'student' && locked) {
+      if (allowIfExamTab) {
+        action();
+        return;
+      }
+      setIsMobileSidebarOpen(false);
+      setExamNavWarningModal({
+        open: true,
+        allowForceLogout: false,
+        examTitle: lockedExamTitle || activeSession?.examTitle,
+      });
+      return;
+    }
+    action();
+  };
+
   const handleOpenSandboxWithCode = (code: string, language: string) => {
-    setSandboxPreset({ code, language });
-    setActiveTab('materials');
+    guardNavigation(() => {
+      setSandboxPreset({ code, language });
+      setActiveTab('materials');
+    });
   };
 
   const activeExamsCount = exams.filter((e) => e.status === 'active').length;
@@ -873,11 +974,29 @@ export default function App() {
     setIsLoggedIn(false);
     setCustomLoggedInUser(null);
     setCurrentUserRole('student');
+    setIsExamLocked(false);
+    setLockedExamTitle('');
+    setExamNavWarningModal({ open: false });
     try {
       localStorage.removeItem('app_session_is_logged_in');
       localStorage.removeItem('app_session_custom_user');
       localStorage.removeItem('app_session_user_role');
     } catch {}
+  };
+
+  const handleGuardedLogout = () => {
+    const activeSession = currentUser.role === 'student' ? getActiveExamSession(currentUser.id) : null;
+    const locked = isExamLocked || Boolean(activeSession && getRemainingExamSeconds(activeSession) > 0);
+    if (isLoggedIn && currentUser.role === 'student' && locked) {
+      setIsMobileSidebarOpen(false);
+      setExamNavWarningModal({
+        open: true,
+        allowForceLogout: true,
+        examTitle: lockedExamTitle || activeSession?.examTitle,
+      });
+      return;
+    }
+    handleLogout();
   };
 
   // Render Visitor Landing Dashboard if user is not logged in
@@ -903,18 +1022,18 @@ export default function App() {
           usersRoster={usersRoster}
           onClose={() => setShowLoginModal(false)}
           onLoginSuccess={(role, user) => {
+            const targetUser = user || USERS[role] || null;
             setCurrentUserRole(role);
-            if (user) {
-              setCustomLoggedInUser(user);
-            } else {
-              setCustomLoggedInUser(USERS[role] || null);
-            }
+            setCustomLoggedInUser(targetUser);
             setIsLoggedIn(true);
             setShowLoginModal(false);
             if (role === 'admin') setActiveTab('admin_panel');
             else if (role === 'teacher') setActiveTab('exams');
             else if (role === 'kepalasekolah' || role === 'kurikulum') setActiveTab('monitoring_kurikulum_kepsek');
-            else setActiveTab('dashboard');
+            else {
+              const pendingSession = targetUser?.id ? getActiveExamSession(targetUser.id) : null;
+              setActiveTab(pendingSession ? 'exams' : 'dashboard');
+            }
           }}
         />
       </div>
@@ -936,10 +1055,12 @@ export default function App() {
           else setActiveTab('dashboard');
         }}
         announcements={announcements}
-        onOpenAnnouncements={() => setShowAnnouncementsModal(true)}
-        onOpenProfile={() => setActiveTab('profile')}
-        onLogout={handleLogout}
+        onOpenAnnouncements={() => guardNavigation(() => setShowAnnouncementsModal(true))}
+        onOpenProfile={() => guardNavigation(() => setActiveTab('profile'))}
+        onGoHome={() => guardNavigation(() => setActiveTab('dashboard'))}
+        onLogout={handleGuardedLogout}
         onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
+        isExamLocked={currentUser.role === 'student' && isExamLocked}
       />
 
       {/* Main Layout Body */}
@@ -947,10 +1068,12 @@ export default function App() {
         {/* Left Sidebar Navigation (Desktop stationary, Mobile sliding drawer) */}
         <Sidebar
           activeTab={activeTab}
-          onSelectTab={(tab) => {
-            setActiveTab(tab);
-            setIsMobileSidebarOpen(false);
-          }}
+          onSelectTab={(tab) =>
+            guardNavigation(() => {
+              setActiveTab(tab);
+              setIsMobileSidebarOpen(false);
+            }, tab === 'exams')
+          }
           userRole={currentUser.role}
           activeExamsCount={activeExamsCount}
           pendingTasksCount={pendingTasksCount}
@@ -962,10 +1085,11 @@ export default function App() {
           kepsekCount={registeredKepsekCount}
           kurikulumCount={registeredKurikulumCount}
           adminsCount={registeredAdminsCount}
-          onLogout={handleLogout}
+          onLogout={handleGuardedLogout}
           isMobileOpen={isMobileSidebarOpen}
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
           onToggleMobile={() => setIsMobileSidebarOpen((prev) => !prev)}
+          isExamLocked={currentUser.role === 'student' && isExamLocked}
         />
 
         {/* Center Main View Area */}
@@ -987,7 +1111,7 @@ export default function App() {
               materials={materials}
               quizzes={quizzes}
               announcements={announcements}
-              onSelectTab={setActiveTab}
+              onSelectTab={(tab) => guardNavigation(() => setActiveTab(tab), tab === 'exams')}
             />
           )}
 
@@ -1026,7 +1150,7 @@ export default function App() {
               usersRoster={usersRoster}
               exams={exams}
               announcements={announcements}
-              onNavigateTab={setActiveTab}
+              onNavigateTab={(tab) => guardNavigation(() => setActiveTab(tab), tab === 'exams')}
             />
           )}
 
@@ -1036,6 +1160,7 @@ export default function App() {
               userRole={currentUser.role}
               subjects={subjects}
               classes={classes}
+              majors={majors}
               currentUser={currentUser}
               currentStudentId={currentUser.id}
               currentStudentName={currentUser.name}
@@ -1044,6 +1169,11 @@ export default function App() {
               onDeleteExam={handleDeleteExam}
               onUpdateExam={handleUpdateExam}
               onSubmitExam={handleSubmitExam}
+              onExamLockChange={(locked, title) => {
+                setIsExamLocked(locked);
+                if (title) setLockedExamTitle(title);
+                else if (!locked) setLockedExamTitle('');
+              }}
             />
           )}
 
@@ -1072,7 +1202,8 @@ export default function App() {
               assessments={assessments}
               subjects={subjects}
               classes={classes}
-              onNavigateTab={setActiveTab}
+              majors={majors}
+              onNavigateTab={(tab) => guardNavigation(() => setActiveTab(tab), tab === 'exams')}
               onUpdateExam={handleUpdateExam}
             />
           )}
@@ -1183,6 +1314,86 @@ export default function App() {
           announcements={announcements}
           onClose={() => setShowAnnouncementsModal(false)}
         />
+      )}
+
+      {/* Pop-up Larangan Pindah Halaman / Home saat Siswa Mengerjakan Ulangan */}
+      {examNavWarningModal.open && (
+        <div className="fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 border-2 border-rose-500 shadow-2xl space-y-4 text-center animate-in zoom-in-95">
+            <div className="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+              <Lock className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="font-black text-slate-900 text-lg leading-snug">
+                Kerjakan Ulangan & Selesaikan Terlebih Dahulu!
+              </h3>
+              {examNavWarningModal.examTitle && (
+                <p className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full inline-block">
+                  {examNavWarningModal.examTitle}
+                </p>
+              )}
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed pt-1">
+                {examNavWarningModal.allowForceLogout
+                  ? 'Anda sedang mengerjakan ulangan online. Harap kerjakan dan selesaikan ulangannya terlebih dahulu! Jika Anda tetap keluar/log out, waktu ujian terus berjalan dan jawaban otomatis terkirim saat waktu habis.'
+                  : 'Anda tidak dapat pindah ke halaman Home atau menu lainnya selama ulangan berlangsung. Harap kerjakan dan selesaikan ulangan Anda terlebih dahulu!'}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setExamNavWarningModal({ open: false })}
+                className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl text-xs sm:text-sm shadow-lg shadow-indigo-200 transition cursor-pointer"
+              >
+                Kembali Kerjakan Ulangan
+              </button>
+
+              {examNavWarningModal.allowForceLogout && (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full py-2.5 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 font-bold rounded-xl text-xs border border-slate-200 hover:border-rose-200 transition cursor-pointer"
+                >
+                  Tetap Keluar / Log Out (Waktu Terus Berjalan)
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pop-up Pengiriman Otomatis Saat Login Kembali & Waktu Ulangan Sudah Habis */}
+      {expiredAutoSubmitModal.open && (
+        <div className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 border border-emerald-300 shadow-2xl space-y-4 text-center animate-in zoom-in-95">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">
+                <Clock className="w-3.5 h-3.5" />
+                Waktu Ulangan Habis
+              </div>
+              <h3 className="font-black text-slate-900 text-lg leading-snug">
+                Ulangan Otomatis Terkirim!
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed pt-1">
+                Waktu pengerjaan ulangan <strong>{expiredAutoSubmitModal.examTitle}</strong> telah habis saat Anda keluar. Sistem otomatis mengirimkan dan menyimpan{' '}
+                <strong>{expiredAutoSubmitModal.answeredCount} jawaban</strong> terakhir Anda ke server.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setExpiredAutoSubmitModal({ open: false, examTitle: '', answeredCount: 0 })}
+              className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs sm:text-sm shadow-lg shadow-emerald-200 transition cursor-pointer"
+            >
+              Mengerti & Lihat Daftar Ulangan
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

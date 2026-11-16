@@ -12,6 +12,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import { User, ClassRoom } from '../types';
+import { resolveProgramKeahlian } from '../utils/majorHelper';
 
 interface MyClassViewProps {
   currentUser: User;
@@ -50,7 +51,12 @@ export const MyClassView: React.FC<MyClassViewProps> = ({
             Kelas {currentUser.class}
           </h1>
           <p className="text-xs sm:text-sm text-indigo-200">
-            {classInfo ? classInfo.majorName : 'Pengembangan Perangkat Lunak & Gim (PPLG)'}
+            {classInfo
+              ? `${classInfo.majorName}${classInfo.majorCode ? ` (${classInfo.majorCode})` : ''}`
+              : resolveProgramKeahlian(currentUser.class, [], undefined, {
+                  explicitMajorCode: currentUser.majorCode,
+                  explicitMajorName: currentUser.majorName,
+                }).formatted}
           </p>
         </div>
 
