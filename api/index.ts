@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
-import { createApp } from '../server.ts';
+import serverRuntime from '../server-build/server.cjs';
+
+const { createApp } = serverRuntime;
 
 let appPromise: ReturnType<typeof createApp> | undefined;
 
