@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import express from 'express';
 import { after, test } from 'node:test';
 import { hashPassword, verifyPassword } from './auth';
 import { connectToDatabase, inMemoryStore } from './db';
@@ -10,6 +11,7 @@ process.env.MONGODB_URI = 'mongodb://127.0.0.1:1/isolated-test';
 process.env.AUTH_SECRET = 'local-only-test-secret-with-more-than-32-characters';
 
 const { createApp } = await import('../server');
+const { default: vercelHandler } = await import('../api/index');
 const passwordHash = await hashPassword('test-password-123');
 const testUserId = `api-test-${Date.now()}`;
 inMemoryStore.users.push({
@@ -31,10 +33,25 @@ const address = server.address();
 assert.ok(address && typeof address !== 'string');
 const baseUrl = `http://127.0.0.1:${address.port}`;
 
+const vercelApp = express();
+vercelApp.use((req, res) => {
+  void vercelHandler(req, res);
+});
+const vercelServer = vercelApp.listen(0, '127.0.0.1');
+await once(vercelServer, 'listening');
+const vercelAddress = vercelServer.address();
+assert.ok(vercelAddress && typeof vercelAddress !== 'string');
+const vercelBaseUrl = `http://127.0.0.1:${vercelAddress.port}`;
+
 after(async () => {
-  await new Promise<void>((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-  });
+  await Promise.all(
+    [server, vercelServer].map(
+      (activeServer) =>
+        new Promise<void>((resolve, reject) => {
+          activeServer.close((error) => (error ? reject(error) : resolve()));
+        })
+    )
+  );
 });
 
 test('login protects account APIs and never returns stored password hashes', async () => {
@@ -104,4 +121,22 @@ test('login protects account APIs and never returns stored password hashes', asy
   await assert.rejects(connectToDatabase(), /MONGODB_URI must be configured/);
   process.env.NODE_ENV = previousEnvironment;
   if (previousMongoUri) process.env.MONGODB_URI = previousMongoUri;
+});
+
+test('Vercel rewrite forwards nested API paths to the Express routes', async () => {
+  const response = await fetch(`${vercelBaseUrl}/api?__api_path=auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      role: 'student',
+      name: 'API Test User',
+      identifier: testUserId,
+      password: 'test-password-123',
+    }),
+  });
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.user.id, testUserId);
+  assert.equal(typeof body.token, 'string');
 });
