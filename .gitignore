@@ -6,7 +6,10 @@ node_modules/
 .next/
 out/
 build/
+<<<<<<< HEAD
 dist/
+=======
+>>>>>>> 750a2b0710b3021bbae25c8076b1994e8466b545
 
 # Environment variables
 .env
