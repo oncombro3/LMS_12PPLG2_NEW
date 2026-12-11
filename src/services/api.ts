@@ -19,12 +19,55 @@ export interface DbServerStatus {
   timestamp: string;
   database: {
     isMongoConnected: boolean;
-    mode: 'mongodb' | 'in-memory-fallback';
+    mode: 'mongodb' | 'mongodb-disconnected' | 'local-json-database';
     hasEnvUri: boolean;
   };
 }
 
+const fetch: typeof globalThis.fetch = async (input, init = {}) => {
+  const headers = new Headers(init.headers);
+  try {
+    const token = localStorage.getItem('auth_token');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+  } catch {
+    // The health check can still run when browser storage is unavailable.
+  }
+  return globalThis.fetch(input, { ...init, headers });
+};
+
 export const api = {
+  async login(credentials: {
+    role: User['role'];
+    name: string;
+    identifier: string;
+    password: string;
+  }): Promise<{ user: User }> {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(body?.error || `Gagal masuk (HTTP ${res.status}).`);
+    }
+
+    try {
+      localStorage.setItem('auth_token', body.token);
+    } catch {
+      throw new Error('Browser tidak dapat menyimpan sesi login. Periksa pengaturan penyimpanan browser.');
+    }
+    return { user: body.user };
+  },
+
+  logout() {
+    try {
+      localStorage.removeItem('auth_token');
+    } catch {
+      // Session state is also cleared by the app.
+    }
+  },
+
   async getHealthStatus(): Promise<DbServerStatus | null> {
     try {
       const res = await fetch('/api/health');
@@ -93,7 +136,10 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userData),
     });
-    if (!res.ok) throw new Error('Failed to register user');
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(body?.error || `Gagal menyimpan akun ke server (HTTP ${res.status}).`);
+    }
     return await res.json();
   },
 

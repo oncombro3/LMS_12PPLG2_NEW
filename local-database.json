@@ -99,6 +99,35 @@
   ],
   "users": [
     {
+      "id": "usr-1796991260630",
+      "name": "admin1",
+      "nisn": "-",
+      "nip": "12345678910",
+      "role": "admin",
+      "titleRole": "Admin IT",
+      "avatar": "https://api.dicebear.com/7.x/bottts/svg?seed=FarhanTech&backgroundColor=b6e3f4",
+      "email": "admin1@gmail.com",
+      "class": "Staf admin",
+      "points": 1000,
+      "attendanceRate": 100,
+      "streakDays": 1,
+      "gender": "Laki-laki",
+      "phoneNumber": "08567585121",
+      "majorCode": "",
+      "majorName": "",
+      "jurusan": "",
+      "subjectTaught": "-",
+      "password": "scrypt$33b1a137bc14b1d7536fd9d0e0ee6f6d$bc5f3e110dc443d9f6cb272c59e96242d81c7f3d5b66718cf20d9b26e80ef4cb191d4ab2921191b3953861a62b377de9e6383b7093c535a89c99bf66a5e3703a",
+      "status": "Aktif",
+      "bio": "",
+      "address": "",
+      "birthPlace": "",
+      "birthDate": "",
+      "religion": "Islam",
+      "guardianName": "",
+      "guardianPhone": ""
+    },
+    {
       "id": "std-1201",
       "name": "Muhammad Farhan Ramadhan",
       "nisn": "0068124921",
@@ -482,7 +511,7 @@
       "streakDays": 120,
       "gender": "Laki-laki",
       "phoneNumber": "081198765406",
-      "password": "password123",
+      "password": "scrypt$50ef7a02ffe7389716a0a7eeeeb90e67$5e55a24e3eef48de2291a644ee0363eee932b486f5c07915336bee3aed059a8823007276b488da93d6a8752b073d08bffecdd118c4dacda07249b9d04f562a6e",
       "status": "Aktif"
     }
   ],
@@ -603,7 +632,7 @@
             "q5": 1
           },
           "flaggedQuestions": [],
-          "score": 95,
+          "score": 100,
           "maxScore": 100,
           "isPassed": true,
           "violationsCount": 0,

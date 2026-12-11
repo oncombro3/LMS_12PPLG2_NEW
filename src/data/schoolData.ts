@@ -334,7 +334,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 14,
     gender: 'Laki-laki',
     phoneNumber: '081234567801',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -354,7 +353,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 12,
     gender: 'Laki-laki',
     phoneNumber: '081234567802',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -374,7 +372,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 18,
     gender: 'Perempuan',
     phoneNumber: '081234567803',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -394,7 +391,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 10,
     gender: 'Laki-laki',
     phoneNumber: '081234567804',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -414,7 +410,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 8,
     gender: 'Laki-laki',
     phoneNumber: '081234567810',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -434,7 +429,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 11,
     gender: 'Perempuan',
     phoneNumber: '081234567811',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -454,7 +448,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 9,
     gender: 'Laki-laki',
     phoneNumber: '081234567812',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -474,7 +467,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 13,
     gender: 'Perempuan',
     phoneNumber: '081234567813',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -494,7 +486,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 15,
     gender: 'Perempuan',
     phoneNumber: '081234567814',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -514,7 +505,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 10,
     gender: 'Laki-laki',
     phoneNumber: '081234567815',
-    password: 'password123',
     status: 'Aktif',
   },
   // Guru
@@ -534,7 +524,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     gender: 'Laki-laki',
     phoneNumber: '081198765401',
     subjectTaught: 'Pemrograman Web (PWPB) & Basis Data',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -553,7 +542,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     gender: 'Laki-laki',
     phoneNumber: '081198765402',
     subjectTaught: 'Administrasi Jaringan & Telekomunikasi',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -572,7 +560,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     gender: 'Perempuan',
     phoneNumber: '081198765403',
     subjectTaught: 'Pemrograman Berorientasi Objek & Game Dev',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -591,7 +578,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     gender: 'Laki-laki',
     phoneNumber: '081198765407',
     subjectTaught: 'Desain Grafis Percetakan & Vektor DKV',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -610,7 +596,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     gender: 'Perempuan',
     phoneNumber: '081198765408',
     subjectTaught: 'Bisnis Digital & Manajemen Pemasaran (PM)',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -629,7 +614,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     gender: 'Perempuan',
     phoneNumber: '081198765409',
     subjectTaught: 'Operasional Perhotelan & Layanan Kamar',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -648,7 +632,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     gender: 'Perempuan',
     phoneNumber: '081198765410',
     subjectTaught: 'Korespondensi & Manajemen Perkantoran',
-    password: 'password123',
     status: 'Aktif',
   },
   // Kurikulum, Kepsek, Admin
@@ -667,7 +650,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 60,
     gender: 'Perempuan',
     phoneNumber: '081198765404',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -685,7 +667,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 90,
     gender: 'Laki-laki',
     phoneNumber: '081198765405',
-    password: 'password123',
     status: 'Aktif',
   },
   {
@@ -703,7 +684,6 @@ export const INITIAL_USERS_ROSTER: User[] = [
     streakDays: 120,
     gender: 'Laki-laki',
     phoneNumber: '081198765406',
-    password: 'password123',
     status: 'Aktif',
   },
 ];
@@ -721,7 +701,6 @@ export const USERS: Record<string, User> = {
     points: 1850,
     attendanceRate: 98,
     streakDays: 14,
-    password: 'password123',
     status: 'Aktif',
   },
   teacher: {
@@ -737,7 +716,6 @@ export const USERS: Record<string, User> = {
     points: 3400,
     attendanceRate: 100,
     streakDays: 45,
-    password: 'password123',
     status: 'Aktif',
   },
   kurikulum: {
@@ -753,7 +731,6 @@ export const USERS: Record<string, User> = {
     points: 4200,
     attendanceRate: 100,
     streakDays: 60,
-    password: 'password123',
     status: 'Aktif',
   },
   kepalasekolah: {
@@ -769,7 +746,6 @@ export const USERS: Record<string, User> = {
     points: 5000,
     attendanceRate: 100,
     streakDays: 90,
-    password: 'password123',
     status: 'Aktif',
   },
   admin: {
@@ -785,7 +761,6 @@ export const USERS: Record<string, User> = {
     points: 6000,
     attendanceRate: 100,
     streakDays: 120,
-    password: 'password123',
     status: 'Aktif',
   },
 };

@@ -1,0 +1,24 @@
+
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+build/
+dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Deployment
+.vercel/
+
+# OS
+.DS_Store
+Thumbs.db

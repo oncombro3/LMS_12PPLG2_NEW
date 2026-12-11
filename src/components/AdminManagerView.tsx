@@ -254,7 +254,7 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
   const [regRole, setRegRole] = useState<UserRole>('student');
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regPassword, setRegPassword] = useState('password123');
+  const [regPassword, setRegPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [regNisn, setRegNisn] = useState('');
   const [regNip, setRegNip] = useState('');
@@ -266,6 +266,7 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
   const [regPhone, setRegPhone] = useState('');
   const [isSubmittingUser, setIsSubmittingUser] = useState(false);
   const [userSuccessMsg, setUserSuccessMsg] = useState('');
+  const [userErrorMsg, setUserErrorMsg] = useState('');
 
   // Form State: Edit User yang Sudah Terdaftar
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -294,7 +295,7 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
     setEditingUser(u);
     setEditName(u.name);
     setEditEmail(u.email);
-    setEditPassword(u.password || 'password123');
+    setEditPassword('');
     setEditRole(u.role);
     setEditNisn(u.nisn || '');
     setEditNip(u.nip || '');
@@ -331,11 +332,10 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
       const selectedEditMajor =
         majorsList.find((m) => m.code.toUpperCase() === editMajorCode.toUpperCase()) || majorsList[0];
 
-      await onUpdateUser(editingUser.id, {
+      const updates: Partial<User> = {
         name: editName,
         email: editEmail,
         avatar: editAvatar || editingUser.avatar || getRandomCartoonAvatar(editGender, editRole),
-        password: editPassword,
         role: editRole,
         nisn: editRole === 'student' ? editNisn : '-',
         nip: editRole !== 'student' ? editNip : '-',
@@ -348,7 +348,9 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
         gender: editGender,
         phoneNumber: editPhone,
         status: editStatus,
-      });
+      };
+      if (editPassword) updates.password = editPassword;
+      await onUpdateUser(editingUser.id, updates);
 
       setEditSuccessMsg(`Data akun ${editName} berhasil diperbarui di database!`);
       setTimeout(() => {
@@ -387,6 +389,7 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
     if (!regName.trim() || !regEmail.trim()) return;
     setIsSubmittingUser(true);
     setUserSuccessMsg('');
+    setUserErrorMsg('');
 
     try {
       const selectedMajor =
@@ -395,7 +398,7 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
       await onCreateUser({
         name: regName,
         email: regEmail,
-        password: regPassword || 'password123',
+        password: regPassword,
         avatar: regAvatar || getRandomCartoonAvatar(regGender, regRole),
         role: regRole,
         nisn: regRole === 'student' ? regNisn : '-',
@@ -412,7 +415,7 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
       setUserSuccessMsg(`Akun ${regName} (${regRole.toUpperCase()}) berhasil didaftarkan ke sistem.`);
       setRegName('');
       setRegEmail('');
-      setRegPassword('password123');
+      setRegPassword('');
       setRegNisn('');
       setRegNip('');
       setRegPhone('');
@@ -420,6 +423,7 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
       setTimeout(() => setUserSuccessMsg(''), 4000);
     } catch (err: any) {
       console.error(err);
+      setUserErrorMsg(err?.message || 'Gagal menyimpan akun. Periksa koneksi backend dan database.');
     } finally {
       setIsSubmittingUser(false);
     }
@@ -683,6 +687,11 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
               {userSuccessMsg}
             </div>
           )}
+          {userErrorMsg && (
+            <div role="alert" className="p-4 bg-red-50 border border-red-200 text-red-900 rounded-2xl text-xs font-bold">
+              {userErrorMsg}
+            </div>
+          )}
 
           <form onSubmit={handleRegisterUser} className="space-y-4 text-xs">
             {/* Role Selection */}
@@ -883,7 +892,7 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
               <div>
                 <label className="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                   <span>Kata Sandi (Password Akun) *</span>
-                  <span className="text-[10px] text-indigo-600 font-semibold">Default: password123</span>
+                  <span className="text-[10px] text-indigo-600 font-semibold">Minimal 6 karakter</span>
                 </label>
                 <div className="relative">
                   <input
@@ -2088,9 +2097,19 @@ export const AdminManagerView: React.FC<AdminManagerViewProps> = ({
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
                 <div className="text-slate-400 font-bold uppercase text-[10px]">Koneksi Driver</div>
                 <div className="font-extrabold text-slate-900 text-sm">
-                  {dbStatus?.database.isMongoConnected ? 'Mongoose 8.x (Atlas Connected)' : 'Express Memory Ready'}
+                  {dbStatus?.database.isMongoConnected
+                    ? 'Mongoose 8.x (Atlas Connected)'
+                    : dbStatus?.database.mode === 'mongodb-disconnected'
+                      ? 'Atlas belum terhubung'
+                      : 'Local JSON (bukan Atlas)'}
                 </div>
-                <div className="text-slate-500">Auto Reconnect Enabled</div>
+                <div className="text-slate-500">
+                  {dbStatus?.database.mode === 'mongodb-disconnected'
+                    ? 'Data tidak disimpan sampai koneksi pulih'
+                    : dbStatus?.database.isMongoConnected
+                      ? 'Koneksi MongoDB aktif'
+                      : 'Data hanya tersimpan di komputer ini'}
+                </div>
               </div>
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
                 <div className="text-slate-400 font-bold uppercase text-[10px]">Total Koleksi Skema</div>

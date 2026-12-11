@@ -119,9 +119,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span>Ujian Berlangsung (Terkunci)</span>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-50 text-emerald-800 border-emerald-300">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Sistem Online</span>
+              <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                dbStatus?.database.mode === 'mongodb-disconnected'
+                  ? 'bg-rose-50 text-rose-700 border-rose-300'
+                  : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+              }`}>
+                <span className={`w-2 h-2 rounded-full ${
+                  dbStatus?.database.mode === 'mongodb-disconnected'
+                    ? 'bg-rose-500'
+                    : 'bg-emerald-500 animate-pulse'
+                }`} />
+                <span>
+                  {dbStatus?.database.mode === 'mongodb-disconnected'
+                    ? 'Database Offline - Tidak Tersimpan'
+                    : 'Sistem Online'}
+                </span>
               </div>
             )}
           </div>

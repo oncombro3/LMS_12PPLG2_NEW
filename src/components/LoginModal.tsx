@@ -15,13 +15,13 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { User, UserRole } from '../types';
+import { api } from '../services/api';
 
 interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   onLoginSuccess: (role: UserRole, user?: User) => void;
   initialRole?: UserRole;
-  usersRoster?: User[];
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({
@@ -29,7 +29,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   onClose,
   onLoginSuccess,
   initialRole = 'student',
-  usersRoster = [],
 }) => {
   const [loginTab, setLoginTab] = useState<'student_nisn' | 'staff_nip'>(
     initialRole === 'student' ? 'student_nisn' : 'staff_nip'
@@ -74,7 +73,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   if (!isOpen) return null;
 
   // Student Login using Nama Lengkap, NISN & Password
-  const handleStudentSubmit = (e: React.FormEvent) => {
+  const handleStudentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -96,61 +95,24 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     }
 
     setLoading(true);
-
-    setTimeout(() => {
-      setLoading(false);
-
-      // Search student in users roster
-      const matchedStudent = usersRoster.find(
-        (u) =>
-          u.role === 'student' &&
-          u.nisn.trim() === cleanNisn &&
-          u.name.trim().toLowerCase() === cleanName.toLowerCase()
-      );
-
-      if (!matchedStudent) {
-        // Detailed troubleshooting error
-        const studentByNisn = usersRoster.find(
-          (u) => u.role === 'student' && u.nisn.trim() === cleanNisn
-        );
-        if (studentByNisn) {
-          setErrorMsg(`Nama Lengkap tidak cocok dengan data NISN ${cleanNisn} yang terdaftar di sistem.`);
-          return;
-        }
-
-        const studentByName = usersRoster.find(
-          (u) => u.role === 'student' && u.name.trim().toLowerCase() === cleanName.toLowerCase()
-        );
-        if (studentByName) {
-          setErrorMsg(`NISN yang Anda masukkan tidak cocok dengan data siswa atas nama "${studentByName.name}".`);
-          return;
-        }
-
-        setErrorMsg('Data Siswa tidak terdaftar! Pastikan Nama Lengkap dan NISN sesuai dengan data yang telah didaftarkan oleh Administrator.');
-        return;
-      }
-
-      // Check status
-      if (matchedStudent.status === 'Nonaktif') {
-        setErrorMsg(`Akun siswa atas nama ${matchedStudent.name} sedang berstatus Nonaktif. Silakan hubungi Administrator sekolah.`);
-        return;
-      }
-
-      // Check password
-      const expectedPassword = matchedStudent.password || 'password123';
-      if (cleanPassword !== expectedPassword) {
-        setErrorMsg('Kata sandi salah! Silakan periksa kembali kata sandi akun Anda.');
-        return;
-      }
-
-      // Success
-      onLoginSuccess('student', matchedStudent);
+    try {
+      const { user } = await api.login({
+        role: 'student',
+        name: cleanName,
+        identifier: cleanNisn,
+        password: cleanPassword,
+      });
+      onLoginSuccess('student', user);
       onClose();
-    }, 350);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Login gagal. Periksa data akun dan koneksi server.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Staff / Guru / Kurikulum / Kepsek / Admin Login
-  const handleStaffSubmit = (e: React.FormEvent) => {
+  const handleStaffSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -172,77 +134,20 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     }
 
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-
-      // Search matching staff in roster
-      const matchedStaff = usersRoster.find((u) => {
-        const matchesRole = u.role === staffRole;
-        const matchesNipOrEmail =
-          (u.nip && u.nip.trim() === cleanNip) ||
-          (u.email && u.email.trim().toLowerCase() === cleanNip.toLowerCase());
-        const matchesName = u.name.trim().toLowerCase() === cleanName.toLowerCase();
-        return matchesRole && matchesNipOrEmail && matchesName;
+    try {
+      const { user } = await api.login({
+        role: staffRole,
+        name: cleanName,
+        identifier: cleanNip,
+        password: cleanPassword,
       });
-
-      if (!matchedStaff) {
-        // Detailed troubleshooting error
-        const staffByNipOrEmail = usersRoster.find(
-          (u) =>
-            (u.nip && u.nip.trim() === cleanNip) ||
-            (u.email && u.email.trim().toLowerCase() === cleanNip.toLowerCase())
-        );
-
-        if (staffByNipOrEmail) {
-          if (staffByNipOrEmail.role !== staffRole) {
-            setErrorMsg(
-              `Akun dengan NIP/Email ${cleanNip} (${staffByNipOrEmail.name}) terdaftar sebagai peran ${roleDisplayName[staffByNipOrEmail.role]}, bukan ${roleDisplayName[staffRole]}. Silakan pilih peran yang sesuai.`
-            );
-            return;
-          }
-          if (staffByNipOrEmail.name.trim().toLowerCase() !== cleanName.toLowerCase()) {
-            setErrorMsg(
-              `Nama Lengkap tidak cocok dengan data NIP/Email ${cleanNip} yang terdaftar di sistem.`
-            );
-            return;
-          }
-        }
-
-        const staffByName = usersRoster.find(
-          (u) =>
-            u.role === staffRole &&
-            u.name.trim().toLowerCase() === cleanName.toLowerCase()
-        );
-        if (staffByName) {
-          setErrorMsg(
-            `NIP/Email yang Anda masukkan tidak cocok dengan data atas nama "${staffByName.name}".`
-          );
-          return;
-        }
-
-        setErrorMsg(
-          `Data akun ${roleDisplayName[staffRole]} tidak terdaftar! Pastikan Nama, NIP/Email, dan Peran sesuai dengan data yang telah dibuat oleh Administrator.`
-        );
-        return;
-      }
-
-      // Check status
-      if (matchedStaff.status === 'Nonaktif') {
-        setErrorMsg(`Akun (${matchedStaff.name}) sedang berstatus Nonaktif. Silakan hubungi Administrator.`);
-        return;
-      }
-
-      // Check password
-      const expectedPassword = matchedStaff.password || 'password123';
-      if (cleanPassword !== expectedPassword) {
-        setErrorMsg('Kata sandi salah! Silakan periksa kembali kata sandi akun Anda.');
-        return;
-      }
-
-      // Success
-      onLoginSuccess(staffRole, matchedStaff);
+      onLoginSuccess(staffRole, user);
       onClose();
-    }, 350);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Login gagal. Periksa data akun dan koneksi server.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

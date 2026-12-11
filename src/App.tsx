@@ -54,11 +54,16 @@ import {
 } from './utils/examSessionHelper';
 import { Lock, Clock, CheckCircle2 } from 'lucide-react';
 
+const initialSafeUsers = INITIAL_USERS_ROSTER.map(({ password: _password, ...user }) => user);
+
 export default function App() {
   // Visitor Portal & Authentication State (Persistent across sessions)
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('app_session_is_logged_in') === 'true';
+      return (
+        localStorage.getItem('app_session_is_logged_in') === 'true' &&
+        Boolean(localStorage.getItem('auth_token'))
+      );
     } catch {
       return false;
     }
@@ -76,7 +81,10 @@ export default function App() {
   const [customLoggedInUser, setCustomLoggedInUser] = useState<User | null>(() => {
     try {
       const savedUser = localStorage.getItem('app_session_custom_user');
-      if (savedUser) return JSON.parse(savedUser);
+      if (savedUser) {
+        const { password: _password, ...safeUser } = JSON.parse(savedUser);
+        return safeUser;
+      }
     } catch {}
     return null;
   });
@@ -90,10 +98,15 @@ export default function App() {
       const cached = localStorage.getItem('cached_users_roster');
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((user: User) => {
+            const { password: _password, ...safeUser } = user;
+            return safeUser;
+          });
+        }
       }
     } catch {}
-    return INITIAL_USERS_ROSTER;
+    return initialSafeUsers;
   });
   const [subjects, setSubjects] = useState<SubjectItem[]>(INITIAL_SUBJECTS);
   const [majors, setMajors] = useState<MajorItem[]>(INITIAL_MAJORS);
@@ -105,7 +118,8 @@ export default function App() {
       localStorage.setItem('app_session_is_logged_in', String(isLoggedIn));
       localStorage.setItem('app_session_user_role', currentUserRole);
       if (customLoggedInUser) {
-        localStorage.setItem('app_session_custom_user', JSON.stringify(customLoggedInUser));
+        const { password: _password, ...safeUser } = customLoggedInUser;
+        localStorage.setItem('app_session_custom_user', JSON.stringify(safeUser));
       } else {
         localStorage.removeItem('app_session_custom_user');
       }
@@ -116,7 +130,8 @@ export default function App() {
   useEffect(() => {
     try {
       if (usersRoster && usersRoster.length > 0) {
-        localStorage.setItem('cached_users_roster', JSON.stringify(usersRoster));
+        const safeUsers = usersRoster.map(({ password: _password, ...user }) => user);
+        localStorage.setItem('cached_users_roster', JSON.stringify(safeUsers));
       }
     } catch {}
   }, [usersRoster]);
@@ -157,14 +172,22 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    refreshDbStatus();
+  }, []);
+
   // Fetch initial data from Express + MongoDB Backend
   useEffect(() => {
+    if (!isLoggedIn) {
+      setIsExamsSynced(false);
+      return;
+    }
+
     const fetchData = async () => {
       try {
-        refreshDbStatus();
         const [clsList, uList, subjList, mjrList, exList, tList, assList, matList, qList, annList] = await Promise.all([
           api.getClasses().catch(() => INITIAL_CLASSES),
-          api.getUsers().catch(() => INITIAL_USERS_ROSTER),
+          api.getUsers().catch(() => initialSafeUsers),
           api.getSubjects().catch(() => INITIAL_SUBJECTS),
           api.getMajors().catch(() => INITIAL_MAJORS),
           api.getExams().catch(() => INITIAL_ONLINE_EXAMS),
@@ -193,7 +216,7 @@ export default function App() {
     };
 
     fetchData();
-  }, []);
+  }, [isLoggedIn]);
 
   const currentBaseUser = customLoggedInUser || USERS[currentUserRole] || USERS.student;
   const currentUser: User =
@@ -316,32 +339,8 @@ export default function App() {
   };
 
   const handleCreateUser = async (userData: Partial<User>) => {
-    try {
-      const created = await api.createUser(userData);
-      setUsersRoster((prev) => [created, ...prev]);
-    } catch (err) {
-      console.error(err);
-      const fallback: User = {
-        id: `usr-${Date.now()}`,
-        name: userData.name || 'User Baru',
-        nisn: userData.nisn || '-',
-        nip: userData.nip || '-',
-        role: userData.role || 'student',
-        titleRole: userData.titleRole || `Pengguna ${userData.role}`,
-        avatar: userData.avatar || getRandomCartoonAvatar(userData.gender, userData.role),
-        email: userData.email || 'user@smktb.sch.id',
-        class: userData.class || '-',
-        points: 1000,
-        attendanceRate: 100,
-        streakDays: 1,
-        gender: userData.gender || 'Laki-laki',
-        phoneNumber: userData.phoneNumber || '-',
-        subjectTaught: userData.subjectTaught || '-',
-        password: userData.password || 'password123',
-        status: userData.status || 'Aktif',
-      };
-      setUsersRoster((prev) => [fallback, ...prev]);
-    }
+    const created = await api.createUser(userData);
+    setUsersRoster((prev) => [created, ...prev]);
   };
 
   const handleUpdateUser = async (userId: string, updates: Partial<User>) => {
@@ -353,10 +352,7 @@ export default function App() {
       }
     } catch (err) {
       console.error(err);
-      setUsersRoster((prev) => prev.map((u) => (u.id === userId ? { ...u, ...updates } : u)));
-      if (customLoggedInUser && customLoggedInUser.id === userId) {
-        setCustomLoggedInUser((prev) => (prev ? { ...prev, ...updates } : null));
-      }
+      throw err;
     }
   };
 
@@ -366,7 +362,7 @@ export default function App() {
       setUsersRoster((prev) => prev.filter((u) => u.id !== userId));
     } catch (err) {
       console.error(err);
-      setUsersRoster((prev) => prev.filter((u) => u.id !== userId));
+      throw err;
     }
   };
 
@@ -971,6 +967,7 @@ export default function App() {
   const registeredAdminsCount = usersRoster.filter((u) => u.role === 'admin').length;
 
   const handleLogout = () => {
+    api.logout();
     setIsLoggedIn(false);
     setCustomLoggedInUser(null);
     setCurrentUserRole('student');
@@ -1019,7 +1016,6 @@ export default function App() {
         <LoginModal
           isOpen={showLoginModal}
           initialRole={loginModalInitialRole}
-          usersRoster={usersRoster}
           onClose={() => setShowLoginModal(false)}
           onLoginSuccess={(role, user) => {
             const targetUser = user || USERS[role] || null;
@@ -1046,13 +1042,10 @@ export default function App() {
       <Navbar
         currentUser={currentUser}
         onSwitchRole={(role) => {
-          setCurrentUserRole(role);
-          setCustomLoggedInUser(USERS[role] || null);
-          // Redirect to appropriate starting tab based on role
-          if (role === 'admin') setActiveTab('admin_panel');
-          else if (role === 'teacher') setActiveTab('exams');
-          else if (role === 'kepalasekolah' || role === 'kurikulum') setActiveTab('monitoring_kurikulum_kepsek');
-          else setActiveTab('dashboard');
+          if (role === currentUserRole) return;
+          setLoginModalInitialRole(role);
+          setShowLoginModal(true);
+          handleGuardedLogout();
         }}
         announcements={announcements}
         onOpenAnnouncements={() => guardNavigation(() => setShowAnnouncementsModal(true))}
