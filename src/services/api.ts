@@ -27,7 +27,7 @@ export interface DbServerStatus {
 const fetch: typeof globalThis.fetch = async (input, init = {}) => {
   const headers = new Headers(init.headers);
   try {
-    const token = localStorage.getItem('auth_token');
+    const token = sessionStorage.getItem('auth_token');
     if (token) headers.set('Authorization', `Bearer ${token}`);
   } catch {
     // The health check can still run when browser storage is unavailable.
@@ -53,7 +53,7 @@ export const api = {
     }
 
     try {
-      localStorage.setItem('auth_token', body.token);
+      sessionStorage.setItem('auth_token', body.token);
     } catch {
       throw new Error('Browser tidak dapat menyimpan sesi login. Periksa pengaturan penyimpanan browser.');
     }
@@ -62,7 +62,7 @@ export const api = {
 
   logout() {
     try {
-      localStorage.removeItem('auth_token');
+      sessionStorage.removeItem('auth_token');
     } catch {
       // Session state is also cleared by the app.
     }

@@ -57,12 +57,37 @@ import { Lock, Clock, CheckCircle2 } from 'lucide-react';
 const initialSafeUsers = INITIAL_USERS_ROSTER.map(({ password: _password, ...user }) => user);
 
 export default function App() {
-  // Authentication state is intentionally limited to the current page session.
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // Keep the login across reloads in this tab, but not across new tab sessions.
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
+    try {
+      return (
+        sessionStorage.getItem('app_session_is_logged_in') === 'true' &&
+        Boolean(sessionStorage.getItem('auth_token'))
+      );
+    } catch {
+      return false;
+    }
+  });
   const [showLoginModal, setShowLoginModal] = useState<boolean>(false);
   const [loginModalInitialRole, setLoginModalInitialRole] = useState<UserRole>('student');
-  const [currentUserRole, setCurrentUserRole] = useState<UserRole>('student');
-  const [customLoggedInUser, setCustomLoggedInUser] = useState<User | null>(null);
+  const [currentUserRole, setCurrentUserRole] = useState<UserRole>(() => {
+    try {
+      const savedRole = sessionStorage.getItem('app_session_user_role');
+      const validRoles: UserRole[] = ['student', 'teacher', 'kurikulum', 'kepalasekolah', 'admin'];
+      if (savedRole && validRoles.includes(savedRole as UserRole)) return savedRole as UserRole;
+    } catch {}
+    return 'student';
+  });
+  const [customLoggedInUser, setCustomLoggedInUser] = useState<User | null>(() => {
+    try {
+      const savedUser = sessionStorage.getItem('app_session_custom_user');
+      if (savedUser) {
+        const { password: _password, ...safeUser } = JSON.parse(savedUser);
+        return safeUser;
+      }
+    } catch {}
+    return null;
+  });
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
 
@@ -87,15 +112,28 @@ export default function App() {
   const [majors, setMajors] = useState<MajorItem[]>(INITIAL_MAJORS);
   const [dbStatus, setDbStatus] = useState<DbServerStatus | null>(null);
 
-  // Clear sessions persisted by older versions so reloads always return to the landing page.
+  // Remove persistent sessions created by older versions of the app.
   useEffect(() => {
-    api.logout();
     try {
       localStorage.removeItem('app_session_is_logged_in');
       localStorage.removeItem('app_session_custom_user');
       localStorage.removeItem('app_session_user_role');
+      localStorage.removeItem('auth_token');
     } catch {}
   }, []);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('app_session_is_logged_in', String(isLoggedIn));
+      sessionStorage.setItem('app_session_user_role', currentUserRole);
+      if (customLoggedInUser) {
+        const { password: _password, ...safeUser } = customLoggedInUser;
+        sessionStorage.setItem('app_session_custom_user', JSON.stringify(safeUser));
+      } else {
+        sessionStorage.removeItem('app_session_custom_user');
+      }
+    } catch {}
+  }, [isLoggedIn, currentUserRole, customLoggedInUser]);
 
   // Sync users roster to localStorage
   useEffect(() => {
@@ -946,9 +984,9 @@ export default function App() {
     setLockedExamTitle('');
     setExamNavWarningModal({ open: false });
     try {
-      localStorage.removeItem('app_session_is_logged_in');
-      localStorage.removeItem('app_session_custom_user');
-      localStorage.removeItem('app_session_user_role');
+      sessionStorage.removeItem('app_session_is_logged_in');
+      sessionStorage.removeItem('app_session_custom_user');
+      sessionStorage.removeItem('app_session_user_role');
     } catch {}
   };
 
