@@ -80,6 +80,22 @@ test('login protects account APIs and never returns stored password hashes', asy
 
   const { token } = await login.json();
   process.env.MONGODB_URI = 'mongodb://127.0.0.1:1/isolated-test';
+
+  const vercelEnvironment = process.env.VERCEL;
+  delete process.env.VERCEL;
+  try {
+    const localHealth = await fetch(`${baseUrl}/api/health`);
+    const localStatus = await localHealth.json();
+    assert.equal(localStatus.database.mode, 'local-json-database');
+
+    const localUsers = await fetch(`${baseUrl}/api/users`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(localUsers.status, 200);
+  } finally {
+    if (vercelEnvironment) process.env.VERCEL = vercelEnvironment;
+  }
+
   const degradedHealth = await fetch(`${baseUrl}/api/health`);
   assert.equal((await degradedHealth.json()).status, 'degraded');
   const unavailableUsers = await fetch(`${baseUrl}/api/users`, {

@@ -115,9 +115,11 @@ function requiresMongoConnection() {
 
 export function getDbStatus() {
   const hasEnvUri = Boolean(process.env.MONGODB_URI);
+  const isDeployedWithoutMongo =
+    hasEnvUri && (requiresMongoConnection() || Boolean(process.env.VERCEL));
   return {
     isMongoConnected,
-    mode: isMongoConnected ? 'mongodb' : hasEnvUri ? 'mongodb-disconnected' : 'local-json-database',
+    mode: isMongoConnected ? 'mongodb' : isDeployedWithoutMongo ? 'mongodb-disconnected' : 'local-json-database',
     hasEnvUri,
     localFile: 'local-database.json',
   };

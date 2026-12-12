@@ -57,37 +57,12 @@ import { Lock, Clock, CheckCircle2 } from 'lucide-react';
 const initialSafeUsers = INITIAL_USERS_ROSTER.map(({ password: _password, ...user }) => user);
 
 export default function App() {
-  // Visitor Portal & Authentication State (Persistent across sessions)
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
-    try {
-      return (
-        localStorage.getItem('app_session_is_logged_in') === 'true' &&
-        Boolean(localStorage.getItem('auth_token'))
-      );
-    } catch {
-      return false;
-    }
-  });
+  // Authentication state is intentionally limited to the current page session.
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState<boolean>(false);
   const [loginModalInitialRole, setLoginModalInitialRole] = useState<UserRole>('student');
-
-  const [currentUserRole, setCurrentUserRole] = useState<UserRole>(() => {
-    try {
-      const savedRole = localStorage.getItem('app_session_user_role') as UserRole;
-      if (savedRole) return savedRole;
-    } catch {}
-    return 'student';
-  });
-  const [customLoggedInUser, setCustomLoggedInUser] = useState<User | null>(() => {
-    try {
-      const savedUser = localStorage.getItem('app_session_custom_user');
-      if (savedUser) {
-        const { password: _password, ...safeUser } = JSON.parse(savedUser);
-        return safeUser;
-      }
-    } catch {}
-    return null;
-  });
+  const [currentUserRole, setCurrentUserRole] = useState<UserRole>('student');
+  const [customLoggedInUser, setCustomLoggedInUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
 
@@ -112,19 +87,15 @@ export default function App() {
   const [majors, setMajors] = useState<MajorItem[]>(INITIAL_MAJORS);
   const [dbStatus, setDbStatus] = useState<DbServerStatus | null>(null);
 
-  // Sync session to localStorage
+  // Clear sessions persisted by older versions so reloads always return to the landing page.
   useEffect(() => {
+    api.logout();
     try {
-      localStorage.setItem('app_session_is_logged_in', String(isLoggedIn));
-      localStorage.setItem('app_session_user_role', currentUserRole);
-      if (customLoggedInUser) {
-        const { password: _password, ...safeUser } = customLoggedInUser;
-        localStorage.setItem('app_session_custom_user', JSON.stringify(safeUser));
-      } else {
-        localStorage.removeItem('app_session_custom_user');
-      }
+      localStorage.removeItem('app_session_is_logged_in');
+      localStorage.removeItem('app_session_custom_user');
+      localStorage.removeItem('app_session_user_role');
     } catch {}
-  }, [isLoggedIn, currentUserRole, customLoggedInUser]);
+  }, []);
 
   // Sync users roster to localStorage
   useEffect(() => {
